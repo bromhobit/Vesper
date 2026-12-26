@@ -290,17 +290,57 @@ build_profile() {
     release)     bazel_cfg="vesper_release";  ipa_name="Vesper-Release.ipa"; strict_nowebkit="1" ;;
   esac
 
-  echo "[5/7] Preparing ephemeral configuration JSON for '${prof}' (never logged)..."
+  echo "[5/7] Preparing ephemeral configuration repository & JSON for '${prof}' (never logged)..."
   local cfg_json
   cfg_json="$(prepare_configuration_json)"
 
-  echo "[6/7] Building profile '${prof}' -> ${ipa_name} (bazel config: ${bazel_cfg})..."
   local api_id="${VESPER_TELEGRAM_API_ID:-${TELEGRAM_API_ID:-30072531}}"
+  if [[ "$DRY_RUN" -eq 0 ]]; then
+    local cfg_repo="${TELEGRAM_DIR}/build-input/configuration-repository"
+    rm -rf "${cfg_repo}"
+    mkdir -p "${cfg_repo}/provisioning"
+    : > "${cfg_repo}/WORKSPACE"
+    printf 'module(\n    name = "build_configuration",\n)\n' > "${cfg_repo}/MODULE.bazel"
+    : > "${cfg_repo}/BUILD"
+    printf 'exports_files([])\n' > "${cfg_repo}/provisioning/BUILD"
+    python3 - "${cfg_json}" "${cfg_repo}/variables.bzl" "${BAZEL_BIN:-bazelisk}" <<'PYEOF'
+import json, sys
+cfg_path, vars_path, bazel_path = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(cfg_path, "r", encoding="utf-8") as f:
+    cfg = json.load(f)
+lines = [
+    f'telegram_bazel_path = "{bazel_path}"',
+    'telegram_use_xcode_managed_codesigning = True',
+    f'telegram_bundle_id = "{cfg.get("bundle_id", "org.vesper.messenger.tg")}"',
+    f'telegram_api_id = "{cfg.get("api_id", "30072531")}"',
+    f'telegram_api_hash = "{cfg.get("api_hash", "")}"',
+    'telegram_team_id = "0000000000"',
+    'telegram_is_internal_build = "false"',
+    'telegram_is_appstore_build = "false"',
+    'telegram_appstore_id = "686449807"',
+    'telegram_app_specific_url_scheme = "vesper"',
+    'telegram_premium_iap_product_id = "org.vesper.messenger.premium.monthly"',
+    'telegram_aps_environment = ""',
+    'telegram_enable_siri = False',
+    'telegram_enable_icloud = False',
+    'telegram_enable_watch = False',
+    'telegram_has_widget_runtime_extension = False',
+]
+with open(vars_path, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines) + "\n")
+PYEOF
+    chmod 600 "${cfg_repo}/variables.bzl"
+  fi
+
+  echo "[6/7] Building profile '${prof}' -> ${ipa_name} (bazel config: ${bazel_cfg})..."
   local build_cmd=(
     "${BAZEL_BIN:-bazelisk}"
     --bazelrc="${BAZELRC}"
     build
     "--config=${bazel_cfg}"
+    "--//Telegram:disableProvisioningProfiles=true"
+    "--//Telegram:disableExtensions=true"
+    "--define=buildNumber=10001"
     "--define=VESPER_TELEGRAM_API_ID=${api_id}"
     "--define=VESPER_CONFIG_JSON=${cfg_json}"
   )
