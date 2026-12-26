@@ -1,0 +1,71 @@
+# Vesper — Bazel Build Profile Configuration for macOS / Xcode
+# Used by Build/macos/build_vesper_macos.sh and .github/workflows/vesper-macos-ci.yml
+# on macOS hosts with Xcode + Bazel/bazelisk.
+# Linux hosts do NOT run Bazel/Swift; they build RustCore (libvesper_ffi.a) and ObjC/C11 modules only.
+
+# Common Apple iOS arm64 settings (iPhone 11 Pro / A13 Bionic target, iOS 15.0+)
+build:vesper_common --apple_platform_type=ios
+build:vesper_common --cpu=ios_arm64
+build:vesper_common --ios_multi_cpus=arm64
+build:vesper_common --ios_minimum_os=15.0
+build:vesper_common --define=VESPER_ENABLE_RUST_CORE=1
+build:vesper_common --define=VESPER_DISABLE_TELEMETRY=1
+build:vesper_common --define=VESPER_FIREFOXD_INTEGRATION=1
+build:vesper_common --define=VESPER_WEBKITSHIELD_POLICY=1
+build:vesper_common --//Telegram:vesper_enable_rust_core=true
+build:vesper_common --features=swift.opt_uses_wmo
+build:vesper_common --swiftcopt=-DVESPER_CLIENT
+build:vesper_common --swiftcopt=-DVESPER_ENABLE_RUST_CORE
+build:vesper_common --swiftcopt=-DVESPER_DISABLE_TELEMETRY
+build:vesper_common --copt=-DVESPER_CLIENT=1
+build:vesper_common --copt=-DVESPER_DISABLE_TELEMETRY=1
+
+# Profile 1: Vesper-Development.ipa (debug symbols, assertions, fast incremental builds)
+build:vesper_dev --config=vesper_common
+build:vesper_dev --compilation_mode=dbg
+build:vesper_dev --define=VESPER_PROFILE=development
+build:vesper_dev --define=VESPER_NO_WEBKIT=1
+build:vesper_dev --//Telegram:vesper_no_webkit=true
+build:vesper_dev --swiftcopt=-DVESPER_DEBUG
+build:vesper_dev --swiftcopt=-DVESPER_NO_WEBKIT
+build:vesper_dev --copt=-DVESPER_NO_WEBKIT=1
+build:vesper_dev --objcopt=-DVESPER_NO_WEBKIT=1
+build:vesper_dev --apple_generate_dsym=true
+
+# Profile 2: Vesper-Baseline.ipa (upstream Telegram-iOS 13.5 + branding/settings, WebKit retained for comparison)
+build:vesper_baseline --config=vesper_common
+build:vesper_baseline --compilation_mode=opt
+build:vesper_baseline --define=VESPER_PROFILE=baseline
+build:vesper_baseline --define=VESPER_NO_WEBKIT=0
+build:vesper_baseline --//Telegram:vesper_no_webkit=false
+build:vesper_baseline --linkopt=-Wl,-dead_strip
+build:vesper_baseline --apple_generate_dsym=true
+build:vesper_baseline --strip=sometimes
+
+# Profile 3: Vesper-NoWebKit.ipa (strict no-WebKit security build, optimized, zero WebKit linkage)
+build:vesper_nowebkit --config=vesper_common
+build:vesper_nowebkit --compilation_mode=opt
+build:vesper_nowebkit --define=VESPER_PROFILE=nowebkit
+build:vesper_nowebkit --define=VESPER_NO_WEBKIT=1
+build:vesper_nowebkit --//Telegram:vesper_no_webkit=true
+build:vesper_nowebkit --swiftcopt=-DVESPER_NO_WEBKIT
+build:vesper_nowebkit --copt=-DVESPER_NO_WEBKIT=1
+build:vesper_nowebkit --objcopt=-DVESPER_NO_WEBKIT=1
+build:vesper_nowebkit --linkopt=-Wl,-dead_strip
+build:vesper_nowebkit --apple_generate_dsym=true
+build:vesper_nowebkit --strip=sometimes
+
+# Profile 4: Vesper-Release.ipa (optimized production build, dSYM generated, WebKit disabled by default)
+build:vesper_release --config=vesper_common
+build:vesper_release --compilation_mode=opt
+build:vesper_release --define=VESPER_PROFILE=release
+build:vesper_release --define=VESPER_NO_WEBKIT=1
+build:vesper_release --//Telegram:vesper_no_webkit=true
+build:vesper_release --swiftcopt=-DVESPER_NO_WEBKIT
+build:vesper_release --swiftcopt=-DVESPER_RELEASE
+build:vesper_release --copt=-DVESPER_NO_WEBKIT=1
+build:vesper_release --objcopt=-DVESPER_NO_WEBKIT=1
+build:vesper_release --copt=-DNDEBUG=1
+build:vesper_release --linkopt=-Wl,-dead_strip
+build:vesper_release --apple_generate_dsym=true
+build:vesper_release --strip=always

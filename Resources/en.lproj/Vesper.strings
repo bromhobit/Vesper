@@ -1,0 +1,263 @@
+/* VESPER — English Localization (Vesper.strings)
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * 100% key parity with ru.lproj/Vesper.strings.
+ */
+
+/* App & Navigation */
+"vesper.app.name" = "Vesper";
+"vesper.settings.title" = "Vesper";
+"vesper.settings.subtitle" = "Independent Telegram client extensions";
+"vesper.settings.search_placeholder" = "Search Vesper settings";
+"vesper.common.cancel" = "Cancel";
+"vesper.common.done" = "Done";
+"vesper.common.reset" = "Reset";
+"vesper.common.confirm" = "Confirm";
+"vesper.common.enabled" = "Enabled";
+"vesper.common.disabled" = "Disabled";
+"vesper.common.unavailable" = "Unavailable";
+"vesper.common.not_tested" = "Not tested on device";
+"vesper.common.copy" = "Copy";
+"vesper.common.export" = "Export";
+"vesper.common.import" = "Import";
+"vesper.common.error" = "Error";
+"vesper.common.ok" = "OK";
+"vesper.common.seconds_suffix" = "s";
+
+/* 19 Settings Sections */
+"vesper.section.general.title" = "General";
+"vesper.section.general.footer" = "Core Vesper behavior, localization, and configuration backup. Exported JSON strictly strips secrets, API hashes, tokens, and session data.";
+"vesper.section.appearance.title" = "Appearance";
+"vesper.section.appearance.footer" = "Original Vesper themes including true #000000 AMOLED for OLED displays, typography, spacing, and alternate app icons.";
+"vesper.section.chats.title" = "Chats";
+"vesper.section.chats.footer" = "Chat list density, bottom tab bar layout, visibility of Stories and Calls, local chat renames, and custom chat accents.";
+"vesper.section.messages.title" = "Messages";
+"vesper.section.messages.footer" = "Exact timestamps with seconds, forwarded message formatting, bubble geometry, gestures, and local message tools.";
+"vesper.section.channels.title" = "Channels";
+"vesper.section.channels.footer" = "Channel reading controls and archive behavior. Respects Telegram protected content and access restrictions.";
+"vesper.section.folders.title" = "Folders";
+"vesper.section.folders.footer" = "Customize folder tabs, unread counters, archive placement, and default startup folder.";
+"vesper.section.downloads.title" = "Downloads";
+"vesper.section.downloads.footer" = "Bounded batch downloads with retry backoff and SHA-256 integrity checks. Strictly respects protected content.";
+"vesper.section.media.title" = "Media";
+"vesper.section.media.footer" = "VideoToolbox playback, Picture-in-Picture, sticker dimensions, and autoplay limits tailored for iPhone 11 Pro.";
+"vesper.section.performance.title" = "Performance";
+"vesper.section.performance.footer" = "Modes map directly to RustCore vesper_perf_mode_t and adapt automatically to thermal state on A13 Bionic.";
+"vesper.section.energy.title" = "Battery Saver";
+"vesper.section.energy.footer" = "Reduce blur effects, background indexing, frame rate, and prefetching when Low Power Mode or thermal throttling is active.";
+"vesper.section.security.title" = "Security";
+"vesper.section.security.footer" = "Local Face ID / PIN lock, Keychain protection, app-switcher blur, and privacy guards. Telegram MTProto encryption remains unmodified.";
+"vesper.section.authorizations.title" = "Authorizations";
+"vesper.section.authorizations.footer" = "Monitor active Telegram sessions locally and alert on newly added devices without storing auth keys.";
+"vesper.section.link_filtering.title" = "Link Filtering";
+"vesper.section.link_filtering.footer" = "Standalone WebKitShield-derived policy engine evaluating 17 preliminary risk-indicator domains, IDN homographs, bidi overrides, and userinfo smuggling. Zero jailbreak required.";
+"vesper.section.firefoxd.title" = "FirefoxD";
+"vesper.section.firefoxd.footer" = "External link handoff to FirefoxD (Gecko) via firefoxd:// with domain preview and confirmation. Never falls back to Safari automatically.";
+"vesper.section.storage.title" = "Storage";
+"vesper.section.storage.footer" = "Local storage quota, deduplication, and safe cleanup of temporary export artifacts.";
+"vesper.section.cache.title" = "Cache";
+"vesper.section.cache.footer" = "Bounded LRU cache managed by RustCore with automatic memory-pressure trimming for 4 GB RAM devices.";
+"vesper.section.rust_core.title" = "Rust Core";
+"vesper.section.rust_core.footer" = "Status of the optional RustCore FFI engine (ABI v1). Telegram MTProto remains in upstream MTProtoKit.";
+"vesper.section.diagnostics.title" = "Diagnostics";
+"vesper.section.diagnostics.footer" = "Runtime snapshots with automatic secret redaction. Measurements reflect real runtime data only.";
+"vesper.section.about.title" = "About";
+"vesper.section.about.footer" = "Vesper is an independent, non-affiliated Telegram client built atop official Telegram-iOS.";
+
+/* General */
+"vesper.general.enabled" = "Enable Vesper Extensions";
+"vesper.general.language" = "Vesper Language";
+"vesper.general.language.system" = "System";
+"vesper.general.language.ru" = "Русский";
+"vesper.general.language.en" = "English";
+"vesper.general.export_json" = "Export Settings (JSON)";
+"vesper.general.import_json" = "Import Settings (JSON)";
+"vesper.general.reset_section" = "Reset This Section";
+"vesper.general.restore_stock" = "Restore Original Telegram UI";
+"vesper.general.restore_stock.title" = "Restore Original Telegram UI?";
+"vesper.general.restore_stock.message" = "This resets all Vesper themes, layout tweaks, hidden tabs, and custom formatting back to stock Telegram defaults. Your account, sessions, and messages remain untouched.";
+"vesper.general.reset_section.title" = "Reset Section?";
+"vesper.general.reset_section.message" = "Only settings inside \"%@\" will be restored to their default values.";
+"vesper.general.export_success" = "Settings exported without any secret or session fields.";
+"vesper.general.import_success" = "Settings imported safely (schema v%d).";
+"vesper.general.import_failed" = "Could not import settings: %@";
+
+/* Appearance & Customization */
+"vesper.appearance.theme" = "Theme";
+"vesper.appearance.theme.stock" = "Stock Telegram";
+"vesper.appearance.theme.twilight_dark" = "Vesper Twilight Dark";
+"vesper.appearance.theme.amoled" = "True AMOLED (#000000)";
+"vesper.appearance.theme.graphite" = "Graphite";
+"vesper.appearance.theme.daylight" = "Vesper Daylight";
+"vesper.appearance.per_account_themes" = "Per-Account Themes";
+"vesper.appearance.icon" = "App Icon";
+"vesper.appearance.icon.primary" = "Vesper Twilight";
+"vesper.appearance.icon.dark" = "Vesper Dark";
+"vesper.appearance.icon.amoled" = "Vesper AMOLED";
+"vesper.appearance.icon.minimal" = "Vesper Minimal";
+"vesper.appearance.font_scale" = "Font Scale";
+"vesper.appearance.animation_speed" = "Animation Speed";
+"vesper.appearance.reduce_blur" = "Reduce Blur & Translucency";
+"vesper.appearance.accent_color" = "Custom Accent Color";
+"vesper.appearance.icon_change_failed" = "Could not change app icon: %@";
+
+/* Chats */
+"vesper.chats.density" = "Chat List Density";
+"vesper.chats.density.compact" = "Compact";
+"vesper.chats.density.normal" = "Standard";
+"vesper.chats.density.comfortable" = "Comfortable";
+"vesper.chats.avatar_size" = "Avatar Size";
+"vesper.chats.spacing" = "Message Spacing";
+"vesper.chats.hide_stories" = "Hide Stories";
+"vesper.chats.hide_calls_tab" = "Hide Calls Tab";
+"vesper.chats.hide_contacts_tab" = "Hide Contacts Tab";
+"vesper.chats.compact_tab_bar" = "Compact Bottom Bar";
+"vesper.chats.show_tab_labels" = "Show Bottom Bar Labels";
+"vesper.chats.local_renames" = "Local Chat Renames";
+"vesper.chats.local_renames_count" = "%d local override(s)";
+"vesper.chats.custom_colors_count" = "%d custom color(s)";
+
+/* Messages */
+"vesper.messages.show_seconds" = "Show Seconds in Timestamps";
+"vesper.messages.bubble_radius" = "Bubble Corner Radius";
+"vesper.messages.forwarded_style" = "Forwarded Formatting";
+"vesper.messages.forwarded_style.standard" = "Standard";
+"vesper.messages.forwarded_style.compact" = "Compact";
+"vesper.messages.forwarded_style.hidden" = "Minimal Header";
+"vesper.messages.forwarded_style.detailed" = "Detailed Timestamp";
+"vesper.messages.double_tap" = "Double-Tap Action";
+"vesper.messages.double_tap.none" = "None";
+"vesper.messages.double_tap.react" = "Quick Reaction";
+"vesper.messages.double_tap.reply" = "Reply";
+"vesper.messages.double_tap.bookmark" = "Local Bookmark";
+"vesper.messages.double_tap.copy" = "Copy Text";
+"vesper.messages.swipe_left" = "Left Swipe Action";
+"vesper.messages.swipe_right" = "Right Swipe Action";
+"vesper.messages.swipe.none" = "None";
+"vesper.messages.swipe.reply" = "Reply";
+"vesper.messages.swipe.forward" = "Forward";
+"vesper.messages.swipe.bookmark" = "Local Bookmark";
+"vesper.messages.swipe.pin" = "Pin";
+"vesper.messages.partial_copy" = "Enable Partial Text Copy";
+"vesper.messages.show_ids" = "Show Message & Peer IDs";
+"vesper.messages.context_menu_compact" = "Compact Context Menu";
+
+/* Channels */
+"vesper.channels.hide_recommendations" = "Hide Similar Channels";
+"vesper.channels.hide_reaction_bar" = "Hide Channel Reaction Bar";
+"vesper.channels.open_comments_inline" = "Compact Discussion Button";
+"vesper.channels.respect_protected" = "Enforce Protected Content";
+
+/* Folders */
+"vesper.folders.show_unread_counts" = "Show Unread Counters";
+"vesper.folders.hide_all_chats" = "Hide \"All Chats\" Tab";
+"vesper.folders.hide_archive_row" = "Hide Archive Row";
+"vesper.folders.pill_style" = "Pill-Style Folder Tabs";
+"vesper.folders.default_folder" = "Default Startup Folder";
+
+/* Downloads */
+"vesper.downloads.max_concurrent" = "Max Concurrent Downloads";
+"vesper.downloads.verify_sha256" = "Verify SHA-256 Integrity";
+"vesper.downloads.deduplicate" = "Deduplicate Identical Files";
+"vesper.downloads.preserve_filenames" = "Preserve Original Filenames";
+"vesper.downloads.wifi_only_large" = "Wi-Fi Only for Large Files";
+"vesper.downloads.retry_limit" = "Retry Backoff Limit";
+
+/* Media */
+"vesper.media.sticker_size" = "Sticker Size";
+"vesper.media.autoplay_videos" = "Autoplay Videos";
+"vesper.media.autoplay_gifs" = "Autoplay GIFs";
+"vesper.media.enable_pip" = "Enable Picture-in-Picture";
+"vesper.media.enhanced_voice" = "Enhanced Voice Playback";
+"vesper.media.resume_position" = "Remember Video Position";
+"vesper.media.videotoolbox_hw" = "Hardware VideoToolbox Decode";
+
+/* Performance */
+"vesper.performance.mode" = "Performance Mode";
+"vesper.performance.mode.performance" = "Performance";
+"vesper.performance.mode.balanced" = "Balanced";
+"vesper.performance.mode.battery_saver" = "Battery Saver";
+"vesper.performance.mode.ultra_light" = "Ultra Light";
+"vesper.performance.mode.thermal" = "Thermal Protection";
+"vesper.performance.adaptive_thermal" = "Auto-Throttle on Heat";
+"vesper.performance.lazy_modules" = "Lazy Module Initialization";
+"vesper.performance.sqlite_batching" = "SQLite Write Batching";
+"vesper.performance.max_fps" = "Target Frame Rate";
+
+/* Energy */
+"vesper.energy.respect_low_power" = "Follow iOS Low Power Mode";
+"vesper.energy.pause_bg_indexing" = "Pause Background Indexing";
+"vesper.energy.disable_animations" = "Disable Non-Essential Animations";
+"vesper.energy.limit_prefetch" = "Limit Media Prefetching";
+
+/* Security */
+"vesper.security.app_lock" = "Biometric / PIN App Lock";
+"vesper.security.auto_lock_secs" = "Auto-Lock Delay";
+"vesper.security.per_account_lock" = "Per-Account Lock";
+"vesper.security.per_chat_lock" = "Per-Chat Lock";
+"vesper.security.switcher_blur" = "Blur in App Switcher";
+"vesper.security.hide_notification_preview" = "Hide Notification Content";
+"vesper.security.qr_confirm_guard" = "Extra QR Login Confirmation";
+"vesper.security.no_webkit_status" = "NO-WEBKIT Build Flag";
+
+/* Authorizations */
+"vesper.auth.monitor_sessions" = "Monitor Active Sessions";
+"vesper.auth.alert_new_device" = "Alert on New Authorization";
+"vesper.auth.remind_2fa" = "Two-Step Verification Reminder";
+"vesper.auth.redact_logs" = "Redact Secrets in Logs";
+
+/* Link Filtering */
+"vesper.links.policy_mode" = "Default Link Policy";
+"vesper.links.policy.allow" = "Allow";
+"vesper.links.policy.deny" = "Deny";
+"vesper.links.policy.confirm" = "Require Confirmation";
+"vesper.links.policy.external" = "Open External";
+"vesper.links.policy.copy_only" = "Copy Only";
+"vesper.links.block_risk_domains" = "Block 17 Risk-Indicator Domains";
+"vesper.links.block_homographs" = "Guard IDN / Homographs";
+"vesper.links.block_bidi" = "Block Bidi & Control Characters";
+"vesper.links.block_userinfo" = "Block Userinfo Smuggling";
+"vesper.links.block_auto_open" = "Block Auto-Opened Deep Links";
+"vesper.links.max_redirects" = "Max Redirect Depth";
+
+/* FirefoxD */
+"vesper.firefoxd.enabled" = "Prefer FirefoxD for External Links";
+"vesper.firefoxd.scheme" = "Launch Scheme";
+"vesper.firefoxd.confirm_before_open" = "Preview & Confirm Before Open";
+"vesper.firefoxd.fallback_copy" = "Copy Link if FirefoxD Missing";
+"vesper.firefoxd.never_safari" = "Never Auto-Open Safari";
+"vesper.firefoxd.status" = "FirefoxD Availability";
+
+/* Storage */
+"vesper.storage.quota_mb" = "Storage Quota (MB)";
+"vesper.storage.auto_clean_exports" = "Auto-Clean Temporary Exports";
+"vesper.storage.include_thumbnails" = "Count Thumbnails in Quota";
+
+/* Cache */
+"vesper.cache.budget_mb" = "RustCore Cache Budget (MB)";
+"vesper.cache.trim_on_memory_warning" = "Trim on Memory Pressure";
+"vesper.cache.ttl_hours" = "Default Entry TTL (hours)";
+"vesper.cache.clear_action" = "Clear Local Vesper Cache";
+
+/* Rust Core */
+"vesper.rust.abi_version" = "FFI ABI Version";
+"vesper.rust.self_test" = "Self-Test Status";
+"vesper.rust.enabled" = "Enable RustCore Acceleration";
+"vesper.rust.shadow_verify" = "Shadow Differential Verification";
+"vesper.rust.risk_domain_count" = "Risk-Indicator Domains";
+
+/* Diagnostics */
+"vesper.diagnostics.link_checks" = "Total Link Checks";
+"vesper.diagnostics.links_denied" = "Links Denied";
+"vesper.diagnostics.links_confirmed" = "Links Confirmed";
+"vesper.diagnostics.redactions" = "Secrets Redacted";
+"vesper.diagnostics.cache_usage" = "Cache Entries / Bytes";
+"vesper.diagnostics.export_report" = "Export Redacted Diagnostics";
+
+/* About */
+"vesper.about.client_name" = "Client";
+"vesper.about.version" = "Vesper Version";
+"vesper.about.schema_version" = "Settings Schema";
+"vesper.about.upstream" = "Upstream Base";
+"vesper.about.license" = "License";
+"vesper.about.license_value" = "GPL-2.0-or-later";
+"vesper.about.build_note" = "Independent Telegram client. Not affiliated with Telegram Messenger Inc. Full Swift/Bazel compilation requires macOS + Xcode.";

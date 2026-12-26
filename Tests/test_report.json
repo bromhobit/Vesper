@@ -1,0 +1,411 @@
+{
+  "generated_at": "2026-12-26T16:18:36Z",
+  "host": "Linux x86_64 (7.3.7-1-cachyos-deckify-custom)",
+  "summary": {
+    "PASS": 46,
+    "FAIL": 0,
+    "BLOCKED": 5,
+    "NOT TESTED": 6
+  },
+  "results": [
+    {
+      "check_id": "SEC-01",
+      "category": "Security",
+      "name": "Secret hygiene scan (no hardcoded API hashes/tokens/keys)",
+      "status": "PASS",
+      "evidence": "Secret hygiene scan: PASS (127 files scanned, 0 findings)"
+    },
+    {
+      "check_id": "SEC-02",
+      "category": "Security",
+      "name": "Config/Secrets.local.xcconfig listed in .gitignore",
+      "status": "PASS",
+      "evidence": "Present in .gitignore"
+    },
+    {
+      "check_id": "NWK-01",
+      "category": "No-WebKit",
+      "name": "Static & binary No-WebKit audit (Vesper sources + compiled libs)",
+      "status": "PASS",
+      "evidence": "Upstream patch 0002: 55 files touched (VESPER_NO_WEBKIT flag: YES, unguarded adds: 0)"
+    },
+    {
+      "check_id": "UI-01",
+      "category": "Branding",
+      "name": "Original Vesper PNG app icons & alternate icons generated",
+      "status": "PASS",
+      "evidence": "AppIcon PNGs: 18, AlternateIcons PNGs: 6"
+    },
+    {
+      "check_id": "UI-02",
+      "category": "Localization",
+      "name": "Resources ru.lproj / en.lproj Vesper.strings 100% key parity",
+      "status": "PASS",
+      "evidence": "100% key parity (217 keys)"
+    },
+    {
+      "check_id": "UI-02B",
+      "category": "Localization",
+      "name": "Extensions/Localization ru.lproj / en.lproj Localizable.strings 100% key parity",
+      "status": "PASS",
+      "evidence": "100% key parity (152 keys)"
+    },
+    {
+      "check_id": "UI-03",
+      "category": "Swift Modules",
+      "name": "VesperCore settings store & 19-section controller (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "2 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-01",
+      "category": "Swift Modules",
+      "name": "Customization extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "5 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-02",
+      "category": "Swift Modules",
+      "name": "DownloadManager extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "1 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-03",
+      "category": "Swift Modules",
+      "name": "MessageTools extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "1 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-04",
+      "category": "Swift Modules",
+      "name": "SearchEngine extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "1 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-05",
+      "category": "Swift Modules",
+      "name": "MediaTools extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "1 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-06",
+      "category": "Swift Modules",
+      "name": "Performance extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "7 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-07",
+      "category": "Swift Modules",
+      "name": "SecurityCenter extension present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "1 Swift file(s) present"
+    },
+    {
+      "check_id": "FEAT-08",
+      "category": "Swift Modules",
+      "name": "DesignSystem + Themes + Media + Localization extensions present (source present; swiftc requires macOS)",
+      "status": "PASS",
+      "evidence": "5 Swift file(s) present"
+    },
+    {
+      "check_id": "RUST-01",
+      "category": "RustCore",
+      "name": "14-crate Cargo workspace manifest",
+      "status": "PASS",
+      "evidence": "14 crates listed in RustCore/Cargo.toml"
+    },
+    {
+      "check_id": "RUST-02",
+      "category": "RustCore",
+      "name": "cargo test --workspace (Linux host)",
+      "status": "PASS",
+      "evidence": "cargo test exit=0, total passed=22"
+    },
+    {
+      "check_id": "RUST-03",
+      "category": "RustCore",
+      "name": "aarch64-apple-ios static library libvesper_ffi.a",
+      "status": "PASS",
+      "evidence": "Artifacts/libs/libvesper_ffi.a (818776 bytes); /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/libs/libvesper_ffi.a: current ar archive"
+    },
+    {
+      "check_id": "FFI-01",
+      "category": "SwiftBridge",
+      "name": "C ABI smoke test linked against libvesper_ffi.a",
+      "status": "PASS",
+      "evidence": "vesper ffi_c_smoke: OK"
+    },
+    {
+      "check_id": "OBJC-01",
+      "category": "ObjC iOS",
+      "name": "FirefoxD launcher compiled arm64-apple-ios15.0 (-Werror)",
+      "status": "PASS",
+      "evidence": "39184 bytes; /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/libs/VesperFirefoxDLauncher.o: Mach-O 64-bit arm64 object, flags:<|SUBSECTIONS_VIA_SYMBOLS>"
+    },
+    {
+      "check_id": "OBJC-02",
+      "category": "ObjC iOS",
+      "name": "WebKitShield bridge compiled arm64-apple-ios15.0 (-Werror)",
+      "status": "PASS",
+      "evidence": "48624 bytes; /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/libs/VesperWebKitShieldBridge.o: Mach-O 64-bit arm64 object, flags:<|SUBSECTIONS_VIA_SYMBOLS>"
+    },
+    {
+      "check_id": "OBJC-03",
+      "category": "ObjC iOS",
+      "name": "SecurityCenter compiled arm64-apple-ios15.0 (-Werror)",
+      "status": "PASS",
+      "evidence": "58976 bytes; /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/libs/VesperSecurityCenter.o: Mach-O 64-bit arm64 object, flags:<|SUBSECTIONS_VIA_SYMBOLS>"
+    },
+    {
+      "check_id": "C11-01",
+      "category": "ObjC/C11 iOS",
+      "name": "DesignSystem + Media C11 core archive (arm64-apple-ios15.0)",
+      "status": "PASS",
+      "evidence": "6264 bytes; /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/libs/libvesper_design_media_arm64.a: current ar archive"
+    },
+    {
+      "check_id": "C11-02",
+      "category": "ObjC/C11 iOS",
+      "name": "Performance C11 policy archive (arm64-apple-ios15.0)",
+      "status": "PASS",
+      "evidence": "6224 bytes; /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/libs/libvesper_perf_policy_arm64.a: current ar archive"
+    },
+    {
+      "check_id": "HOST-01",
+      "category": "Host Tests",
+      "name": "DesignSystem + Media C11 WCAG/budget host tests",
+      "status": "PASS",
+      "evidence": "vesper_design_media_test: ALL PASS"
+    },
+    {
+      "check_id": "HOST-02",
+      "category": "Host Tests",
+      "name": "Performance C11 policy host tests (6/6)",
+      "status": "PASS",
+      "evidence": "vesper_perf_policy host tests: ALL PASSED (6/6)"
+    },
+    {
+      "check_id": "HOST-03",
+      "category": "Host Tests",
+      "name": "WebKitShield/FirefoxD/SecurityCenter invariants audit",
+      "status": "PASS",
+      "evidence": "PASS: VESPER SECURITY/FIREFOXD/WEBKITSHIELD INVARIANT AUDIT PASSED (17/17 risk domains, 0 WebKit, 0 @available, 0 Safari fallback)."
+    },
+    {
+      "check_id": "REL-01",
+      "category": "Artifacts",
+      "name": "Artifacts/SHA256SUMS.txt integrity verification",
+      "status": "PASS",
+      "evidence": "14 artifact checksum(s) verified"
+    },
+    {
+      "check_id": "UP-01",
+      "category": "Upstream",
+      "name": "Upstream Telegram-iOS git clone present",
+      "status": "PASS",
+      "evidence": "Telegram-iOS/.git present"
+    },
+    {
+      "check_id": "UP-02",
+      "category": "Upstream",
+      "name": "Artifact present: Upstream/UPSTREAM_AUDIT.md",
+      "status": "PASS",
+      "evidence": "7938 bytes"
+    },
+    {
+      "check_id": "UP-03",
+      "category": "Upstream",
+      "name": "Artifact present: Upstream/DEPENDENCY_MAP.md",
+      "status": "PASS",
+      "evidence": "6631 bytes"
+    },
+    {
+      "check_id": "UP-04",
+      "category": "Upstream",
+      "name": "Artifact present: Upstream/WEBKIT_AUDIT.md",
+      "status": "PASS",
+      "evidence": "13305 bytes"
+    },
+    {
+      "check_id": "UP-05",
+      "category": "Upstream",
+      "name": "Artifact present: Upstream/patches/0001-vesper-config-and-branding.patch",
+      "status": "PASS",
+      "evidence": "3271 bytes"
+    },
+    {
+      "check_id": "UP-06",
+      "category": "Upstream",
+      "name": "Artifact present: Upstream/patches/0002-vesper-no-webkit.patch",
+      "status": "PASS",
+      "evidence": "77860 bytes"
+    },
+    {
+      "check_id": "UP-07",
+      "category": "Upstream",
+      "name": "Artifact present: Upstream/patches/0003-vesper-settings-and-rustcore-bazel.patch",
+      "status": "PASS",
+      "evidence": "3547 bytes"
+    },
+    {
+      "check_id": "DOC-01",
+      "category": "Docs",
+      "name": "Documentation present: README.md",
+      "status": "PASS",
+      "evidence": "6136 bytes"
+    },
+    {
+      "check_id": "DOC-02",
+      "category": "Docs",
+      "name": "Documentation present: STATUS.md",
+      "status": "PASS",
+      "evidence": "5498 bytes"
+    },
+    {
+      "check_id": "DOC-03",
+      "category": "Docs",
+      "name": "Documentation present: COMPATIBILITY.md",
+      "status": "PASS",
+      "evidence": "3137 bytes"
+    },
+    {
+      "check_id": "DOC-04",
+      "category": "Docs",
+      "name": "Documentation present: CHANGELOG.md",
+      "status": "PASS",
+      "evidence": "3000 bytes"
+    },
+    {
+      "check_id": "DOC-05",
+      "category": "Docs",
+      "name": "Documentation present: LICENSES.md",
+      "status": "PASS",
+      "evidence": "2887 bytes"
+    },
+    {
+      "check_id": "DOC-06",
+      "category": "Docs",
+      "name": "Documentation present: SECURITY.md",
+      "status": "PASS",
+      "evidence": "5252 bytes"
+    },
+    {
+      "check_id": "DOC-07",
+      "category": "Docs",
+      "name": "Documentation present: FEATURE_MATRIX.md",
+      "status": "PASS",
+      "evidence": "12774 bytes"
+    },
+    {
+      "check_id": "DOC-08",
+      "category": "Docs",
+      "name": "Documentation present: RUST_MIGRATION.md",
+      "status": "PASS",
+      "evidence": "4222 bytes"
+    },
+    {
+      "check_id": "DOC-09",
+      "category": "Docs",
+      "name": "Documentation present: BENCHMARKS.md",
+      "status": "PASS",
+      "evidence": "7739 bytes"
+    },
+    {
+      "check_id": "MAC-01",
+      "category": "macOS Build",
+      "name": "Build/macos/build_vesper_macos.sh --dry-run",
+      "status": "PASS",
+      "evidence": "DRY-RUN: Dependency report -> /home/deck/.gemini/antigravity/scratch/Vesper/Artifacts/dependency-report-nowebkit.txt (strict_nowebkit=1)"
+    },
+    {
+      "check_id": "MAC-02",
+      "category": "macOS Build",
+      "name": "GitHub Actions macOS CI template present",
+      "status": "PASS",
+      "evidence": "11519 bytes"
+    },
+    {
+      "check_id": "BLK-01",
+      "category": "Blocked (Host)",
+      "name": "Swift compilation of VesperCore / Extensions / SwiftBridge",
+      "status": "BLOCKED",
+      "evidence": "Requires macOS + Xcode + swiftc + Bazel (not available on Linux x86_64)"
+    },
+    {
+      "check_id": "BLK-02",
+      "category": "Blocked (Host)",
+      "name": "Bazel build of Vesper-Development.ipa",
+      "status": "BLOCKED",
+      "evidence": "Requires macOS + Xcode + swiftc + Bazel (not available on Linux x86_64)"
+    },
+    {
+      "check_id": "BLK-03",
+      "category": "Blocked (Host)",
+      "name": "Bazel build of Vesper-NoWebKit.ipa (VESPER_NO_WEBKIT=1)",
+      "status": "BLOCKED",
+      "evidence": "Requires macOS + Xcode + swiftc + Bazel (not available on Linux x86_64)"
+    },
+    {
+      "check_id": "BLK-04",
+      "category": "Blocked (Host)",
+      "name": "Bazel build of Vesper-Release.ipa",
+      "status": "BLOCKED",
+      "evidence": "Requires macOS + Xcode + swiftc + Bazel (not available on Linux x86_64)"
+    },
+    {
+      "check_id": "BLK-05",
+      "category": "Blocked (Host)",
+      "name": "Post-build Mach-O/IPA dynamic framework linkage audit (otool -L)",
+      "status": "BLOCKED",
+      "evidence": "Requires macOS + Xcode + swiftc + Bazel (not available on Linux x86_64)"
+    },
+    {
+      "check_id": "DEV-01",
+      "category": "Device (iPhone 11 Pro)",
+      "name": "Install & cold launch on iPhone 11 Pro (A13 Bionic, iOS 15+)",
+      "status": "NOT TESTED",
+      "evidence": "No physical iPhone 11 Pro connected with built Vesper .ipa"
+    },
+    {
+      "check_id": "DEV-02",
+      "category": "Device (iPhone 11 Pro)",
+      "name": "Live MTProto login, chat list, messaging & notifications",
+      "status": "NOT TESTED",
+      "evidence": "No physical iPhone 11 Pro connected with built Vesper .ipa"
+    },
+    {
+      "check_id": "DEV-03",
+      "category": "Device (iPhone 11 Pro)",
+      "name": "On-device FirefoxD external handoff (firefoxd://open-url?url=...)",
+      "status": "NOT TESTED",
+      "evidence": "No physical iPhone 11 Pro connected with built Vesper .ipa"
+    },
+    {
+      "check_id": "DEV-04",
+      "category": "Device (iPhone 11 Pro)",
+      "name": "On-device WebKitShield prompt & Copy-Only fallback (no Safari auto-open)",
+      "status": "NOT TESTED",
+      "evidence": "No physical iPhone 11 Pro connected with built Vesper .ipa"
+    },
+    {
+      "check_id": "DEV-05",
+      "category": "Device (iPhone 11 Pro)",
+      "name": "On-device Face ID / Keychain / Auto-lock & app-switcher blur",
+      "status": "NOT TESTED",
+      "evidence": "No physical iPhone 11 Pro connected with built Vesper .ipa"
+    },
+    {
+      "check_id": "DEV-06",
+      "category": "Device (iPhone 11 Pro)",
+      "name": "On-device A13 memory footprint, thermal throttling & battery benchmark",
+      "status": "NOT TESTED",
+      "evidence": "No physical iPhone 11 Pro connected with built Vesper .ipa"
+    }
+  ]
+}

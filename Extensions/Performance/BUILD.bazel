@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+# VESPER — Extensions/Performance Bazel definition (for macOS / Xcode / Bazel builds)
+
+load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+cc_library(
+    name = "vesper_perf_policy_c",
+    srcs = ["Core/vesper_perf_policy.c"],
+    hdrs = ["Core/vesper_perf_policy.h"],
+    includes = [
+        "Core",
+        "//RustCore/vesper-ffi/include",
+    ],
+    deps = ["//RustCore/vesper-ffi:vesper_ffi_headers"],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "vesper_perf_policy_test",
+    srcs = ["Tests/test_perf_policy.c"],
+    deps = [":vesper_perf_policy_c"],
+)
+
+swift_library(
+    name = "VesperPerformance",
+    srcs = [
+        "VesperAdaptiveThrottler.swift",
+        "VesperBoundedQueuePool.swift",
+        "VesperLazyInitRegistry.swift",
+        "VesperMediaGPUTuning.swift",
+        "VesperPerformanceManager.swift",
+        "VesperPerformanceModes.swift",
+        "VesperSQLiteBatchPolicy.swift",
+    ],
+    module_name = "VesperPerformance",
+    deps = [":vesper_perf_policy_c"],
+    visibility = ["//visibility:public"],
+)

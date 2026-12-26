@@ -1,0 +1,71 @@
+diff --git a/Telegram/BUILD b/Telegram/BUILD
+index 50927814..0d2c3833 100644
+--- a/Telegram/BUILD
++++ b/Telegram/BUILD
+@@ -643,7 +643,7 @@ plist_fragment(
+     template =
+     """
+     <key>CFBundleDisplayName</key>
+-    <string>Telegram</string>
++    <string>Vesper</string>
+     """
+ )
+ 
+@@ -1803,11 +1803,11 @@ plist_fragment(
+     <key>CFBundleDevelopmentRegion</key>
+     <string>en</string>
+     <key>CFBundleDisplayName</key>
+-    <string>Telegram</string>
++    <string>Vesper</string>
+     <key>CFBundleIdentifier</key>
+     <string>{telegram_bundle_id}</string>
+     <key>CFBundleName</key>
+-    <string>Telegram</string>
++    <string>Vesper</string>
+     <key>CFBundlePackageType</key>
+     <string>APPL</string>
+     <key>CFBundleSignature</key>
+@@ -1830,6 +1830,7 @@ plist_fragment(
+         <string>vk</string>
+         <string>waze</string>
+         <string>googlechrome</string>
++        <string>firefoxd</string>
+         <string>firefox</string>
+         <string>touch-http</string>
+         <string>yandexbrowser-open-url</string>
+diff --git a/build-system/prepare-build-variables-Telegram.sh b/build-system/prepare-build-variables-Telegram.sh
+index d4dde348..e753f124 100755
+--- a/build-system/prepare-build-variables-Telegram.sh
++++ b/build-system/prepare-build-variables-Telegram.sh
+@@ -23,6 +23,12 @@ prepare_build_variables () {
+ 		exit 1
+ 	fi
+ 
++	if [ -n "${VESPER_CONFIG_JSON:-}" ] && [ -f "${VESPER_CONFIG_JSON}" ]; then
++		API_ID="${API_ID:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("api_id",""))' "${VESPER_CONFIG_JSON}")}"
++		API_HASH="${API_HASH:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("api_hash",""))' "${VESPER_CONFIG_JSON}")}"
++		BUNDLE_ID="${BUNDLE_ID:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("bundle_id",""))' "${VESPER_CONFIG_JSON}")}"
++	fi
++
+ 	local EXPECTED_VARIABLES=(\
+ 		BUILD_NUMBER \
+ 		APP_VERSION \
+diff --git a/submodules/OpenInExternalAppUI/Sources/OpenInOptions.swift b/submodules/OpenInExternalAppUI/Sources/OpenInOptions.swift
+index 73688fe7..12c083a7 100644
+--- a/submodules/OpenInExternalAppUI/Sources/OpenInOptions.swift
++++ b/submodules/OpenInExternalAppUI/Sources/OpenInOptions.swift
+@@ -115,6 +115,14 @@ private func allOpenInOptions(context: AccountContext, item: OpenInItem) -> [Ope
+                 return .none
+             }))
+         
++            // Vesper: prefer independent Gecko-based FirefoxD (Build 13: org.firefoxd.ios.gecko).
++            options.append(OpenInOption(identifier: "firefoxd", application: .other(title: "FirefoxD", identifier: 0, scheme: "firefoxd", store: nil), action: {
++                if let escapedUrl = url.addingPercentEncoding(withAllowedCharacters: .urlQueryValueAllowed) {
++                    return .openUrl(url: "firefoxd://open-url?url=\(escapedUrl)")
++                }
++                return .none
++            }))
++
+             options.append(OpenInOption(identifier: "firefox", application: .other(title: "Firefox", identifier: 989804926, scheme: "firefox", store: nil), action: {
+                 if let escapedUrl = url.addingPercentEncoding(withAllowedCharacters: .urlQueryValueAllowed) {
+                     return .openUrl(url: "firefox://open-url?url=\(escapedUrl)")

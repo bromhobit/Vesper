@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Vesper — English Localization (Fallback Language) */
+
+/* Branding & App Identity */
+"vesper.app.name" = "Vesper";
+"vesper.app.tagline" = "Independent Telegram Client for iOS";
+"vesper.app.disclaimer" = "Vesper is not an official Telegram product.";
+"vesper.app.version_format" = "Version %@ (%@)";
+
+/* Main Vesper Settings Sections (19 sections) */
+"vesper.settings.title" = "Vesper";
+"vesper.settings.section.general" = "General";
+"vesper.settings.section.interface" = "Interface";
+"vesper.settings.section.chats" = "Chats";
+"vesper.settings.section.messages" = "Messages";
+"vesper.settings.section.channels" = "Channels";
+"vesper.settings.section.folders" = "Folders";
+"vesper.settings.section.downloads" = "Downloads";
+"vesper.settings.section.media" = "Media";
+"vesper.settings.section.performance" = "Performance";
+"vesper.settings.section.battery" = "Battery Saver";
+"vesper.settings.section.security" = "Security";
+"vesper.settings.section.sessions" = "Authorizations";
+"vesper.settings.section.link_filtering" = "Link Filtering";
+"vesper.settings.section.firefoxd" = "FirefoxD";
+"vesper.settings.section.storage" = "Storage";
+"vesper.settings.section.cache" = "Cache";
+"vesper.settings.section.rust_core" = "Rust Core";
+"vesper.settings.section.diagnostics" = "Diagnostics";
+"vesper.settings.section.about" = "About";
+
+/* Themes */
+"vesper.theme.title" = "Appearance Theme";
+"vesper.theme.light" = "Light";
+"vesper.theme.dark" = "Dark";
+"vesper.theme.amoled_black" = "AMOLED Black";
+"vesper.theme.nocturne_blue" = "Nocturne Blue";
+"vesper.theme.graphite_minimal" = "Graphite Minimal";
+"vesper.theme.custom" = "Custom Theme";
+"vesper.theme.import" = "Import Theme (JSON)";
+"vesper.theme.export" = "Export Theme (JSON)";
+"vesper.theme.reset" = "Reset Theme to Default";
+"vesper.theme.compact_mode" = "Compact Mode";
+"vesper.theme.font_scale" = "Font Scale";
+"vesper.theme.blur_effects" = "Blur Effects";
+"vesper.theme.reduce_motion" = "Reduce Motion";
+
+/* Customization & Interface */
+"vesper.custom.accent_color" = "Accent Color";
+"vesper.custom.chat_bubbles" = "Message Bubbles";
+"vesper.custom.avatar_shape" = "Avatar Shape";
+"vesper.custom.hide_stories" = "Hide Stories";
+"vesper.custom.hide_sponsored" = "Hide Sponsored Messages";
+"vesper.custom.hide_premium_badges" = "Hide Premium Badges";
+"vesper.custom.tab_bar_minimal" = "Minimal Tab Bar";
+"vesper.custom.full_reset_stock" = "Reset to Stock Look";
+"vesper.custom.full_reset_confirm" = "Reset all Vesper visual customizations to defaults?";
+
+/* Chats, Messages, Channels & Folders */
+"vesper.chats.pin_limit_note" = "Local folders and filters stay strictly on this device.";
+"vesper.messages.show_exact_time" = "Exact Send Timestamps";
+"vesper.messages.confirm_stickers" = "Confirm Before Sending Stickers";
+"vesper.messages.confirm_calls" = "Confirm Before Starting Calls";
+"vesper.messages.copy_clean_text" = "Copy Text Without Metadata";
+"vesper.channels.compact_posts" = "Compact Channel Posts";
+"vesper.channels.mute_autoplay" = "Mute Autoplay Audio";
+"vesper.folders.smart_unread" = "Smart Unread Folder";
+"vesper.folders.smart_media" = "Smart Media Folder";
+"vesper.folders.smart_files" = "Smart Files Folder";
+
+/* Media & Video */
+"vesper.media.streaming" = "Streaming Video Playback";
+"vesper.media.hardware_decode" = "Hardware Decoding (VideoToolbox)";
+"vesper.media.quality" = "Video Quality";
+"vesper.media.quality.data_saver" = "Data Saver (480p)";
+"vesper.media.quality.balanced" = "Balanced (720p)";
+"vesper.media.quality.high" = "High (1080p)";
+"vesper.media.quality.original" = "Original Quality";
+"vesper.media.autoplay_wifi" = "Autoplay on Wi-Fi";
+"vesper.media.autoplay_cellular" = "Autoplay on Cellular";
+"vesper.media.autoplay_gifs" = "Autoplay GIFs";
+"vesper.media.mute_default" = "Start Videos Muted";
+"vesper.media.pip" = "Picture in Picture (PiP)";
+"vesper.media.background_audio" = "Background Audio Playback";
+"vesper.media.strip_exif" = "Strip EXIF on Photo Send";
+"vesper.media.cache_limit" = "Media Cache Limit";
+"vesper.media.clear_cache" = "Clear Media Cache";
+"vesper.media.max_resolution" = "Max Preview Resolution";
+
+/* Downloads */
+"vesper.downloads.title" = "Download Manager";
+"vesper.downloads.queue_empty" = "No active downloads";
+"vesper.downloads.concurrent" = "Concurrent Downloads";
+"vesper.downloads.pause" = "Pause";
+"vesper.downloads.resume" = "Resume";
+"vesper.downloads.cancel" = "Cancel";
+"vesper.downloads.confirm_file" = "Confirm File Downloads";
+"vesper.downloads.auto_open_disabled" = "Automatic file opening is disabled";
+
+/* Performance Modes */
+"vesper.perf.mode.title" = "Performance Mode";
+"vesper.perf.mode.performance" = "Maximum Performance";
+"vesper.perf.mode.balanced" = "Balanced";
+"vesper.perf.mode.battery_saver" = "Battery Saver";
+"vesper.perf.mode.ultra_light" = "Ultra Light (A13 Optimized)";
+"vesper.perf.mode.thermal_protection" = "Thermal Protection";
+"vesper.perf.thermal_state" = "Thermal State";
+"vesper.perf.memory_trim" = "Trim In-Memory Cache";
+
+/* Security Center & Link Filtering */
+"vesper.security.title" = "Security Center";
+"vesper.security.face_id" = "Face ID Lock";
+"vesper.security.pin" = "Local Passcode";
+"vesper.security.auto_lock" = "Auto-Lock";
+"vesper.security.app_switcher_blur" = "Blur in App Switcher";
+"vesper.security.notification_privacy" = "Hide Notification Content";
+"vesper.security.no_webkit_mode" = "No-WebKit Mode";
+"vesper.security.no_webkit_note" = "In-app browser, Mini Apps, and SFSafariViewController are disabled.";
+"vesper.security.sessions_monitor" = "Active Sessions Monitor";
+"vesper.security.new_device_alert" = "New Device Login Alert";
+"vesper.security.two_fa_reminder" = "2FA Cloud Password Check";
+"vesper.security.qr_confirm" = "Confirm QR Code Login";
+"vesper.security.auth_revoked" = "Session was revoked by the server. Please sign in again.";
+"vesper.security.auth_flood_wait" = "Too many requests. Retry in %ld seconds.";
+"vesper.security.auth_duplicated" = "Duplicate authorization key detected. Session terminated.";
+"vesper.security.auth_unregistered" = "Authorization key is no longer registered.";
+
+/* External Links & FirefoxD */
+"vesper.links.confirm_title" = "Open External Link?";
+"vesper.links.domain_label" = "Domain: %@";
+"vesper.links.url_label" = "URL: %@";
+"vesper.links.open_firefoxd" = "Open in FirefoxD";
+"vesper.links.copy_link" = "Copy Link";
+"vesper.links.cancel" = "Cancel";
+"vesper.links.blocked_title" = "Link Blocked";
+"vesper.links.blocked_risk_domain" = "Domain matches local preliminary risk-indicator list.";
+"vesper.links.blocked_scheme" = "Unsafe URL scheme was blocked.";
+"vesper.links.blocked_homograph" = "Suspicious IDN/homograph domain detected.";
+"vesper.links.firefoxd_missing" = "FirefoxD is not installed. Automatic Safari fallback is disabled.";
+"vesper.links.auto_open_blocked" = "Automatic external link launch was blocked.";
+
+/* WebKitShield */
+"vesper.shield.title" = "WebKitShield (Standalone Mode)";
+"vesper.shield.no_jailbreak_req" = "Works without Dopamine, ElleKit, or RootHide";
+"vesper.shield.decision.allow" = "Allow";
+"vesper.shield.decision.deny" = "Block";
+"vesper.shield.decision.confirm" = "Requires Confirmation";
+"vesper.shield.decision.external" = "Open in FirefoxD";
+"vesper.shield.decision.copy_only" = "Copy Link Only";
+
+/* Storage, Export & Diagnostics */
+"vesper.storage.export_chat" = "Export Chat";
+"vesper.storage.export.html" = "HTML (No Scripts)";
+"vesper.storage.export.json" = "JSON";
+"vesper.storage.export.txt" = "Plain Text (TXT)";
+"vesper.storage.export.pdf" = "PDF";
+"vesper.storage.search_index" = "Local Search Index";
+"vesper.storage.rebuild_index" = "Rebuild Index";
+"vesper.rust.title" = "Rust Core Status";
+"vesper.rust.abi_version" = "ABI Version: %u";
+"vesper.rust.self_test_pass" = "Self-test passed";
+"vesper.rust.self_test_fail" = "Self-test failed";
+"vesper.diag.export_report" = "Export Report (No Secrets)";
+"vesper.diag.not_tested_linux" = "Linux host build: on-device iPhone execution not tested";
+
+/* Common Actions & Statuses */
+"vesper.action.ok" = "OK";
+"vesper.action.cancel" = "Cancel";
+"vesper.action.save" = "Save";
+"vesper.action.reset" = "Reset";
+"vesper.action.delete" = "Delete";
+"vesper.action.close" = "Close";
+"vesper.action.done" = "Done";
+"vesper.status.active" = "Active";
+"vesper.status.inactive" = "Inactive";
+"vesper.status.enabled" = "Enabled";
+"vesper.status.disabled" = "Disabled";
+"vesper.status.verified" = "Verified";
+"vesper.status.not_tested" = "Not Tested";
+"vesper.status.blocked" = "Blocked";

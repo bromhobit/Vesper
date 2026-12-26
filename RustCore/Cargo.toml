@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "vesper-core",
+    "vesper-security",
+    "vesper-cache",
+    "vesper-search",
+    "vesper-storage",
+    "vesper-downloads",
+    "vesper-media",
+    "vesper-filters",
+    "vesper-export",
+    "vesper-indexer",
+    "vesper-network",
+    "vesper-diagnostics",
+    "vesper-ffi",
+    "vesper-benchmarks",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+publish = false
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

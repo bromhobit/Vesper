@@ -1,0 +1,16 @@
+load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+
+cc_import(
+    name = "VesperFFIStatic",
+    hdrs = ["//RustCore/vesper-ffi:include/vesper_ffi.h"],
+    static_library = "//RustCore/vesper-ffi:libvesper_ffi.a",
+    visibility = ["//visibility:public"],
+)
+
+swift_library(
+    name = "VesperSwiftBridge",
+    srcs = ["VesperFFIBridge.swift"],
+    module_name = "VesperSwiftBridge",
+    deps = [":VesperFFIStatic"],
+    visibility = ["//visibility:public"],
+)

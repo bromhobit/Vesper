@@ -1,0 +1,18 @@
+[package]
+name = "vesper-benchmarks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vesper-benchmarks"
+path = "src/main.rs"
+
+[dependencies]
+vesper-core = { path = "../vesper-core" }
+vesper-security = { path = "../vesper-security" }
+vesper-cache = { path = "../vesper-cache" }
+vesper-search = { path = "../vesper-search" }
+vesper-storage = { path = "../vesper-storage" }
+vesper-export = { path = "../vesper-export" }

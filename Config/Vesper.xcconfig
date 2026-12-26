@@ -1,0 +1,15 @@
+// Vesper — Shared Build Configuration (safe to commit)
+#include? "Secrets.local.xcconfig"
+
+PRODUCT_NAME = Vesper
+VESPER_APP_DISPLAY_NAME = Vesper
+VESPER_APP_VERSION = 0.1.0
+VESPER_APP_BUILD = 1
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+
+// Compile-time profile switches (override via macOS Bazel/Xcode build flags)
+VESPER_NO_WEBKIT = 1
+VESPER_DISABLE_TELEMETRY = 1
+VESPER_ENABLE_RUST_CORE = 1
+VESPER_FIREFOXD_INTEGRATION = 1
+VESPER_WEBKITSHIELD_POLICY = 1

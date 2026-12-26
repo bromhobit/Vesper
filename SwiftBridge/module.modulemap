@@ -1,0 +1,4 @@
+module VesperFFIC {
+    header "../RustCore/vesper-ffi/include/vesper_ffi.h"
+    export *
+}

@@ -1,0 +1,1718 @@
+diff --git a/Telegram/BUILD b/Telegram/BUILD
+index 50927814..e9b4310e 100644
+--- a/Telegram/BUILD
++++ b/Telegram/BUILD
+@@ -111,6 +111,34 @@ bool_flag(
+     visibility = ["//visibility:public"],
+ )
+ 
++bool_flag(
++    name = "vesper_no_webkit",
++    build_setting_default = False,
++    visibility = ["//visibility:public"],
++)
++
++config_setting(
++    name = "vesper_no_webkit_flag",
++    flag_values = {":vesper_no_webkit": "True"},
++)
++
++config_setting(
++    name = "vesper_no_webkit_define",
++    define_values = {"VESPER_NO_WEBKIT": "1"},
++)
++
++selects.config_setting_group(
++    name = "vesper_no_webkit_enabled",
++    match_any = [":vesper_no_webkit_flag", ":vesper_no_webkit_define"],
++    visibility = ["//visibility:public"],
++)
++
++config_setting(
++    name = "vesper_no_webkit_off",
++    flag_values = {":vesper_no_webkit": "False"},
++    visibility = ["//visibility:public"],
++)
++
+ config_setting(
+     name = "embedWatchAppSetting",
+     flag_values = {
+diff --git a/submodules/AttachmentUI/Sources/AttachmentContainer.swift b/submodules/AttachmentUI/Sources/AttachmentContainer.swift
+index 848c77a8..e7f93bbf 100644
+--- a/submodules/AttachmentUI/Sources/AttachmentContainer.swift
++++ b/submodules/AttachmentUI/Sources/AttachmentContainer.swift
+@@ -7,7 +7,9 @@ import Display
+ import DirectionalPanGesture
+ import TelegramPresentationData
+ import MapKit
++#if !VESPER_NO_WEBKIT
+ import WebKit
++#endif
+ import ComponentFlow
+ import EdgeEffect
+ 
+@@ -289,6 +291,7 @@ final class AttachmentContainer: ASDisplayNode, ASGestureRecognizerDelegate {
+                 }
+             }
+             if let isInnerPanGestureEnabled = self.isInnerPanGestureEnabled, !isInnerPanGestureEnabled() {
++                #if !VESPER_NO_WEBKIT
+                 func findWebViewAncestor(view: UIView?) -> WKWebView? {
+                     guard let view else {
+                         return nil
+@@ -304,6 +307,7 @@ final class AttachmentContainer: ASDisplayNode, ASGestureRecognizerDelegate {
+                 if let otherView = self.hitTest(gestureRecognizer.location(in: self.view), with: nil), let _ = findWebViewAncestor(view: otherView) {
+                     return false
+                 }
++                #endif
+             }
+         }
+         if let panGestureRecognizer = self.panGestureRecognizer, gestureRecognizer === panGestureRecognizer {
+diff --git a/submodules/BotPaymentsUI/Sources/BotCheckoutWebInteractionControllerNode.swift b/submodules/BotPaymentsUI/Sources/BotCheckoutWebInteractionControllerNode.swift
+index 8001a32a..da673d34 100644
+--- a/submodules/BotPaymentsUI/Sources/BotCheckoutWebInteractionControllerNode.swift
++++ b/submodules/BotPaymentsUI/Sources/BotCheckoutWebInteractionControllerNode.swift
+@@ -1,3 +1,26 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import Display
++import AsyncDisplayKit
++import TelegramPresentationData
++import AccountContext
++
++/// Vesper No-WebKit build: payment checkout WebView replaced with native notice + FirefoxD handoff.
++final class BotCheckoutWebInteractionControllerNode: ViewControllerTracingNode {
++    private let noticeView: UIView
++    init(context: AccountContext, presentationData: PresentationData, url: String, intent: BotCheckoutWebInteractionControllerIntent) {
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Bot Checkout WebView", urlString: url, backgroundColor: presentationData.theme.list.plainBackgroundColor)
++        super.init()
++        self.view.addSubview(self.noticeView)
++    }
++    func containerLayoutUpdated(_ layout: ContainerViewLayout, navigationBarHeight: CGFloat, transition: ContainedViewLayoutTransition) {
++        self.noticeView.frame = CGRect(x: 0, y: navigationBarHeight, width: layout.size.width, height: max(0, layout.size.height - navigationBarHeight))
++    }
++    func animateIn() { self.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2) }
++    func animateOut(completion: (() -> Void)? = nil) { self.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, removeOnCompletion: false, completion: { _ in completion?() }) }
++}
++#else
+ import Foundation
+ import UIKit
+ import Display
+@@ -174,3 +197,5 @@ final class BotCheckoutWebInteractionControllerNode: ViewControllerTracingNode,
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/BrowserUI/Sources/BrowserContent.swift b/submodules/BrowserUI/Sources/BrowserContent.swift
+index 2aef1273..31207863 100644
+--- a/submodules/BrowserUI/Sources/BrowserContent.swift
++++ b/submodules/BrowserUI/Sources/BrowserContent.swift
+@@ -3,7 +3,9 @@ import UIKit
+ import Display
+ import ComponentFlow
+ import SwiftSignalKit
++#if !VESPER_NO_WEBKIT
+ import WebKit
++#endif
+ import TelegramPresentationData
+ 
+ final class BrowserContentState: Equatable {
+@@ -17,7 +19,11 @@ final class BrowserContentState: Equatable {
+         let url: String
+         let title: String
+         let uuid: UUID?
++        #if !VESPER_NO_WEBKIT
+         let webItem: WKBackForwardListItem?
++        #else
++        let webItem: AnyObject?
++        #endif
+         
+         init(url: String, title: String, uuid: UUID) {
+             self.url = url
+@@ -26,12 +32,14 @@ final class BrowserContentState: Equatable {
+             self.webItem = nil
+         }
+         
++        #if !VESPER_NO_WEBKIT
+         init(webItem: WKBackForwardListItem) {
+             self.url = webItem.url.absoluteString
+             self.title = webItem.title ?? ""
+             self.uuid = nil
+             self.webItem = webItem
+         }
++        #endif
+     }
+     
+     let title: String
+diff --git a/submodules/BrowserUI/Sources/BrowserDocumentContent.swift b/submodules/BrowserUI/Sources/BrowserDocumentContent.swift
+index 2ad17666..742b9340 100644
+--- a/submodules/BrowserUI/Sources/BrowserDocumentContent.swift
++++ b/submodules/BrowserUI/Sources/BrowserDocumentContent.swift
+@@ -1,3 +1,56 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import Display
++import ComponentFlow
++import TelegramCore
++import SwiftSignalKit
++import TelegramPresentationData
++import AccountContext
++
++/// Vesper No-WebKit build: document WebView preview replaced with native notice + FirefoxD handoff.
++final class BrowserDocumentContent: UIView, BrowserContent {
++    let uuid = UUID()
++    private var _state: BrowserContentState
++    private let statePromise: Promise<BrowserContentState>
++    var currentState: BrowserContentState { return self._state }
++    var state: Signal<BrowserContentState, NoError> { return self.statePromise.get() }
++    var pushContent: (BrowserScreen.Subject, BrowserContent?) -> Void = { _, _ in }
++    var present: (ViewController, Any?) -> Void = { _, _ in }
++    var presentInGlobalOverlay: (ViewController) -> Void = { _ in }
++    var getNavigationController: () -> NavigationController? = { return nil }
++    var openAppUrl: (String) -> Void = { _ in }
++    var minimize: () -> Void = {}
++    var close: () -> Void = {}
++    var onScrollingUpdate: (ContentScrollingUpdate) -> Void = { _ in }
++    private let noticeView: UIView
++
++    init(context: AccountContext, presentationData: PresentationData, file: FileMediaReference) {
++        self._state = BrowserContentState(title: file.media.fileName ?? "Document", url: "", estimatedProgress: 1.0, readingProgress: 0.0, contentType: .document, favicon: nil, isSecure: true, hasInstantView: false, isInnerInstantViewEnabled: false, canGoBack: false, canGoForward: false, backList: [], forwardList: [])
++        self.statePromise = Promise(self._state)
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Document WebView", urlString: nil, backgroundColor: presentationData.theme.list.plainBackgroundColor)
++        super.init(frame: .zero)
++        self.addSubview(self.noticeView)
++    }
++    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
++    func resetScrolling() {}
++    func reload() {}
++    func stop() {}
++    func navigateBack() {}
++    func navigateForward() {}
++    func navigateTo(historyItem: BrowserContentState.HistoryItem) {}
++    func toggleInstantView(_ enabled: Bool) {}
++    func updatePresentationData(_ presentationData: PresentationData) { self.noticeView.backgroundColor = presentationData.theme.list.plainBackgroundColor }
++    func updateFontState(_ state: BrowserPresentationState.FontState) {}
++    func setSearch(_ query: String?, completion: ((Int) -> Void)?) { completion?(0) }
++    func scrollToPreviousSearchResult(completion: ((Int, Int) -> Void)?) { completion?(0, 0) }
++    func scrollToNextSearchResult(completion: ((Int, Int) -> Void)?) { completion?(0, 0) }
++    func scrollToTop() {}
++    func addToRecentlyVisited() {}
++    func updateLayout(size: CGSize, insets: UIEdgeInsets, fullInsets: UIEdgeInsets, safeInsets: UIEdgeInsets, transition: ComponentTransition) { self.noticeView.frame = CGRect(origin: .zero, size: size) }
++    func makeContentSnapshotView() -> UIView? { return self.snapshotView(afterScreenUpdates: false) }
++}
++#else
+ import Foundation
+ import UIKit
+ import Display
+@@ -440,3 +493,5 @@ private func findScrollView(view: UIView?) -> UIScrollView? {
+         return nil
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/BrowserUI/Sources/BrowserInstantPageContent.swift b/submodules/BrowserUI/Sources/BrowserInstantPageContent.swift
+index bb905819..e1d21715 100644
+--- a/submodules/BrowserUI/Sources/BrowserInstantPageContent.swift
++++ b/submodules/BrowserUI/Sources/BrowserInstantPageContent.swift
+@@ -17,7 +17,9 @@ import ContextUI
+ import Pasteboard
+ import ChatRichTextEditorComposer
+ import SaveToCameraRoll
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import LocationUI
+ import OpenInExternalAppUI
+ import GalleryUI
+@@ -1779,7 +1781,9 @@ final class BrowserInstantPageContent: UIView, BrowserContent, UIScrollViewDeleg
+                                 }, action: { _, f in
+                                     f(.default)
+                                     if let link = URL(string: baseUrl) {
++                                        #if !VESPER_NO_WEBKIT
+                                         let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                                        #endif
+                                     }
+                                 })))
+                                 let contextController = makeContextController(presentationData: presentationData, source: .location(BrowserInstantPageLinkContextLocationContentSource(location: self.scrollNode.view.convert(location, to: nil))), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
+diff --git a/submodules/BrowserUI/Sources/BrowserPdfContent.swift b/submodules/BrowserUI/Sources/BrowserPdfContent.swift
+index b50cc0e2..01f94842 100644
+--- a/submodules/BrowserUI/Sources/BrowserPdfContent.swift
++++ b/submodules/BrowserUI/Sources/BrowserPdfContent.swift
+@@ -10,7 +10,9 @@ import PresentationDataUtils
+ import AccountContext
+ import AppBundle
+ import PromptUI
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import UndoUI
+ import UrlEscaping
+ import PDFKit
+diff --git a/submodules/BrowserUI/Sources/BrowserReadability.swift b/submodules/BrowserUI/Sources/BrowserReadability.swift
+index fbf98921..ad44380c 100644
+--- a/submodules/BrowserUI/Sources/BrowserReadability.swift
++++ b/submodules/BrowserUI/Sources/BrowserReadability.swift
+@@ -1,3 +1,18 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import TelegramCore
++import InstantPageUI
++
++public class Readability: NSObject {
++    private let completionHandler: ((_ webPage: (TelegramMediaWebpage, [Any]?)?, _ error: Error?) -> Void)
++    public init(url: URL, archiveData: Data, completionHandler: @escaping ((_ webPage: (TelegramMediaWebpage, [Any]?)?, _ error: Error?) -> Void)) {
++        self.completionHandler = completionHandler
++        super.init()
++        let error = NSError(domain: "org.vesper.nowebkit", code: 1001, userInfo: [NSLocalizedDescriptionKey: "Readability WebView engine disabled in Vesper-NoWebKit"])
++        completionHandler(nil, error)
++    }
++}
++#else
+ import Foundation
+ import WebKit
+ import AppBundle
+@@ -901,3 +916,5 @@ private func parsePageBlocks(_ input: [Any], _ url: String, _ media: inout [Engi
+     }
+     return result
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/BrowserUI/Sources/BrowserScreen.swift b/submodules/BrowserUI/Sources/BrowserScreen.swift
+index 130cd3e4..bdd3db86 100644
+--- a/submodules/BrowserUI/Sources/BrowserScreen.swift
++++ b/submodules/BrowserUI/Sources/BrowserScreen.swift
+@@ -17,7 +17,9 @@ import MinimizedContainer
+ import InstantPageUI
+ import NavigationStackComponent
+ import LottieComponent
++#if !VESPER_NO_WEBKIT
+ import WebKit
++#endif
+ import GlassBarButtonComponent
+ 
+ private let settingsTag = GenericComponentViewTag()
+@@ -1681,7 +1683,11 @@ public class BrowserScreen: ViewController, MinimizableController {
+     
+     private let context: AccountContext
+     public let subject: Subject
++    #if !VESPER_NO_WEBKIT
+     private var preferredConfiguration: WKWebViewConfiguration?
++    #else
++    private var preferredConfiguration: AnyObject?
++    #endif
+     private var openPreviousOnClose = false
+     
+     public var openDocument: (TelegramMediaFile, Bool) -> Void = { _, _ in }
+@@ -1715,7 +1721,11 @@ public class BrowserScreen: ViewController, MinimizableController {
+         "md"
+     ]
+     
++    #if !VESPER_NO_WEBKIT
+     public init(context: AccountContext, subject: Subject, preferredConfiguration: WKWebViewConfiguration? = nil, openPreviousOnClose: Bool = false) {
++    #else
++    public init(context: AccountContext, subject: Subject, preferredConfiguration: AnyObject? = nil, openPreviousOnClose: Bool = false) {
++    #endif
+         var subject = subject
+         if case let .webPage(url) = subject, let parsedUrl = URL(string: url) {
+             if parsedUrl.host?.hasSuffix(".ton") == true {
+diff --git a/submodules/BrowserUI/Sources/BrowserWebContent.swift b/submodules/BrowserUI/Sources/BrowserWebContent.swift
+index 37efac8c..5da96cab 100644
+--- a/submodules/BrowserUI/Sources/BrowserWebContent.swift
++++ b/submodules/BrowserUI/Sources/BrowserWebContent.swift
+@@ -1,3 +1,58 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import Display
++import ComponentFlow
++import TelegramCore
++import SwiftSignalKit
++import TelegramPresentationData
++import AccountContext
++
++/// Vesper No-WebKit build: in-app browser replaced with native notice + explicit FirefoxD handoff.
++final class BrowserWebContent: UIView, BrowserContent {
++    let uuid = UUID()
++    private var _state: BrowserContentState
++    private let statePromise: Promise<BrowserContentState>
++    private let url: String
++    var currentState: BrowserContentState { return self._state }
++    var state: Signal<BrowserContentState, NoError> { return self.statePromise.get() }
++    var pushContent: (BrowserScreen.Subject, BrowserContent?) -> Void = { _, _ in }
++    var present: (ViewController, Any?) -> Void = { _, _ in }
++    var presentInGlobalOverlay: (ViewController) -> Void = { _ in }
++    var getNavigationController: () -> NavigationController? = { return nil }
++    var openAppUrl: (String) -> Void = { _ in }
++    var minimize: () -> Void = {}
++    var close: () -> Void = {}
++    var onScrollingUpdate: (ContentScrollingUpdate) -> Void = { _ in }
++    private let noticeView: UIView
++
++    init(context: AccountContext, presentationData: PresentationData, url: String, configuration: AnyObject? = nil, keepInBackground: Bool = false) {
++        self.url = url
++        self._state = BrowserContentState(title: URL(string: url)?.host ?? url, url: url, estimatedProgress: 1.0, readingProgress: 0.0, contentType: .webPage, favicon: nil, isSecure: url.lowercased().hasPrefix("https://"), hasInstantView: false, isInnerInstantViewEnabled: false, canGoBack: false, canGoForward: false, backList: [], forwardList: [])
++        self.statePromise = Promise(self._state)
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "In-App Browser", urlString: url, backgroundColor: presentationData.theme.list.plainBackgroundColor)
++        super.init(frame: .zero)
++        self.addSubview(self.noticeView)
++    }
++    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
++    func resetScrolling() {}
++    func reload() {}
++    func stop() {}
++    func navigateBack() {}
++    func navigateForward() {}
++    func navigateTo(historyItem: BrowserContentState.HistoryItem) {}
++    func toggleInstantView(_ enabled: Bool) {}
++    func updatePresentationData(_ presentationData: PresentationData) { self.noticeView.backgroundColor = presentationData.theme.list.plainBackgroundColor }
++    func updateFontState(_ state: BrowserPresentationState.FontState) {}
++    func setSearch(_ query: String?, completion: ((Int) -> Void)?) { completion?(0) }
++    func scrollToPreviousSearchResult(completion: ((Int, Int) -> Void)?) { completion?(0, 0) }
++    func scrollToNextSearchResult(completion: ((Int, Int) -> Void)?) { completion?(0, 0) }
++    func scrollToTop() {}
++    func addToRecentlyVisited() {}
++    func updateLayout(size: CGSize, insets: UIEdgeInsets, fullInsets: UIEdgeInsets, safeInsets: UIEdgeInsets, transition: ComponentTransition) { self.noticeView.frame = CGRect(origin: .zero, size: size) }
++    func makeContentSnapshotView() -> UIView? { return self.snapshotView(afterScreenUpdates: false) }
++}
++#else
+ import Foundation
+ import UIKit
+ import Display
+@@ -2073,3 +2128,5 @@ private extension WKFrameInfo {
+         return origin
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/DebugSettingsUI/Sources/DebugController.swift b/submodules/DebugSettingsUI/Sources/DebugController.swift
+index a0868459..7b51ff83 100644
+--- a/submodules/DebugSettingsUI/Sources/DebugController.swift
++++ b/submodules/DebugSettingsUI/Sources/DebugController.swift
+@@ -16,7 +16,9 @@ import OverlayStatusController
+ import AccountContext
+ import AppBundle
+ import ZipArchive
++#if !VESPER_NO_WEBKIT
+ import WebKit
++#endif
+ import InAppPurchaseManager
+ import TelegramVoip
+ import ComponentFlow
+@@ -1443,6 +1445,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
+             })
+         case .resetWebViewCache:
+             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Clear Web View Cache", kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
++                #if !VESPER_NO_WEBKIT
+                 WKWebsiteDataStore.default().removeData(ofTypes: [
+                     WKWebsiteDataTypeDiskCache,
+                     WKWebsiteDataTypeOfflineWebApplicationCache,
+@@ -1455,6 +1458,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
+                     WKWebsiteDataTypeFetchCache,
+                     WKWebsiteDataTypeServiceWorkerRegistrations
+                 ], modifiedSince: Date(timeIntervalSince1970: 0), completionHandler:{ })
++                #endif
+             })
+         case .removeDownloadedModels:
+             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Remove Downloaded Models", kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+diff --git a/submodules/GalleryUI/Sources/GalleryController.swift b/submodules/GalleryUI/Sources/GalleryController.swift
+index b3baaf55..a0039fda 100644
+--- a/submodules/GalleryUI/Sources/GalleryController.swift
++++ b/submodules/GalleryUI/Sources/GalleryController.swift
+@@ -6,7 +6,9 @@ import Postbox
+ import SwiftSignalKit
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import TelegramPresentationData
+ import TextFormat
+ import AccountContext
+@@ -1280,7 +1282,9 @@ public class GalleryController: ViewController, StandalonePresentableController,
+                             }, action: { _, f in
+                                 f(.default)
+                                 if let link = URL(string: url) {
++                                    #if !VESPER_NO_WEBKIT
+                                     let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                                    #endif
+                                 }
+                             })))
+                         }
+diff --git a/submodules/GalleryUI/Sources/Items/ChatDocumentGalleryItem.swift b/submodules/GalleryUI/Sources/Items/ChatDocumentGalleryItem.swift
+index d2b5c51a..1fa5448a 100644
+--- a/submodules/GalleryUI/Sources/Items/ChatDocumentGalleryItem.swift
++++ b/submodules/GalleryUI/Sources/Items/ChatDocumentGalleryItem.swift
+@@ -1,3 +1,28 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import AsyncDisplayKit
++import Display
++import SwiftSignalKit
++import TelegramCore
++import TelegramPresentationData
++import AccountContext
++
++/// Vesper No-WebKit build: gallery document WebView/UIWebView preview replaced with native notice.
++class ChatDocumentGalleryItemNode: ZoomableContentGalleryItemNode {
++    fileprivate let _title = Promise<String>()
++    private let noticeView: UIView
++    init(context: AccountContext, presentationData: PresentationData) {
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Document Preview WebView", urlString: nil, backgroundColor: .black)
++        super.init()
++        self.view.addSubview(self.noticeView)
++    }
++    override func containerLayoutUpdated(_ layout: ContainerViewLayout, navigationBarHeight: CGFloat, transition: ContainedViewLayoutTransition) {
++        super.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: transition)
++        self.noticeView.frame = CGRect(origin: .zero, size: layout.size)
++    }
++}
++#else
+ import Foundation
+ import UIKit
+ import AsyncDisplayKit
+@@ -399,3 +424,5 @@ class ChatDocumentGalleryItemNode: ZoomableContentGalleryItemNode, WKNavigationD
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/GalleryUI/Sources/Items/ChatExternalFileGalleryItem.swift b/submodules/GalleryUI/Sources/Items/ChatExternalFileGalleryItem.swift
+index d3601b7c..78e1b8b0 100644
+--- a/submodules/GalleryUI/Sources/Items/ChatExternalFileGalleryItem.swift
++++ b/submodules/GalleryUI/Sources/Items/ChatExternalFileGalleryItem.swift
+@@ -3,7 +3,9 @@ import UIKit
+ import AsyncDisplayKit
+ import Display
+ import SwiftSignalKit
++#if !VESPER_NO_WEBKIT
+ import WebKit
++#endif
+ import TelegramCore
+ import TelegramPresentationData
+ import AccountContext
+diff --git a/submodules/GameUI/Sources/GameControllerNode.swift b/submodules/GameUI/Sources/GameControllerNode.swift
+index b0d6e048..7bc37f28 100644
+--- a/submodules/GameUI/Sources/GameControllerNode.swift
++++ b/submodules/GameUI/Sources/GameControllerNode.swift
+@@ -1,3 +1,30 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import Display
++import AsyncDisplayKit
++import TelegramCore
++import TelegramPresentationData
++import AccountContext
++
++/// Vesper No-WebKit build: HTML5 bot games replaced with native notice + FirefoxD handoff.
++final class GameControllerNode: ViewControllerTracingNode {
++    var presentationData: PresentationData
++    private let noticeView: UIView
++    init(context: AccountContext, presentationData: PresentationData, url: String, present: @escaping (ViewController, Any?) -> Void, message: EngineMessage?) {
++        self.presentationData = presentationData
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "HTML5 Bot Games", urlString: url, backgroundColor: presentationData.theme.list.plainBackgroundColor)
++        super.init()
++        self.view.addSubview(self.noticeView)
++    }
++    func containerLayoutUpdated(_ layout: ContainerViewLayout, navigationBarHeight: CGFloat, transition: ContainedViewLayoutTransition) {
++        self.noticeView.frame = CGRect(x: 0, y: navigationBarHeight, width: layout.size.width, height: max(0, layout.size.height - navigationBarHeight))
++    }
++    func animateIn() { self.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2) }
++    func animateOut(completion: (() -> Void)? = nil) { self.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, removeOnCompletion: false, completion: { _ in completion?() }) }
++    func shareWithoutScore() {}
++}
++#else
+ import Foundation
+ import UIKit
+ import Display
+@@ -185,3 +212,5 @@ final class GameControllerNode: ViewControllerTracingNode {
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/InstantPageUI/Sources/InstantPageControllerNode.swift b/submodules/InstantPageUI/Sources/InstantPageControllerNode.swift
+index 247f72a1..1daeabaf 100644
+--- a/submodules/InstantPageUI/Sources/InstantPageControllerNode.swift
++++ b/submodules/InstantPageUI/Sources/InstantPageControllerNode.swift
+@@ -4,7 +4,9 @@ import TelegramCore
+ import SwiftSignalKit
+ import AsyncDisplayKit
+ import Display
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import TelegramPresentationData
+ import TelegramUIPreferences
+ import AccountContext
+@@ -2031,7 +2033,9 @@ func instantPageLinkContextMenuItems(presentationData: PresentationData, url: St
+     }, action: { _, f in
+         f(.default)
+         if let link = URL(string: url) {
++            #if !VESPER_NO_WEBKIT
+             let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++            #endif
+         }
+     })))
+     return items
+diff --git a/submodules/InstantPageUI/Sources/InstantPageGalleryController.swift b/submodules/InstantPageUI/Sources/InstantPageGalleryController.swift
+index 66713466..65902df0 100644
+--- a/submodules/InstantPageUI/Sources/InstantPageGalleryController.swift
++++ b/submodules/InstantPageUI/Sources/InstantPageGalleryController.swift
+@@ -5,7 +5,9 @@ import QuickLook
+ import SwiftSignalKit
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import TelegramPresentationData
+ import AccountContext
+ import GalleryUI
+diff --git a/submodules/InstantPageUI/Sources/InstantPageReferenceControllerNode.swift b/submodules/InstantPageUI/Sources/InstantPageReferenceControllerNode.swift
+index 11cf74a6..98ebe028 100644
+--- a/submodules/InstantPageUI/Sources/InstantPageReferenceControllerNode.swift
++++ b/submodules/InstantPageUI/Sources/InstantPageReferenceControllerNode.swift
+@@ -3,7 +3,9 @@ import UIKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import TelegramPresentationData
+ import AccountContext
+ import OpenInExternalAppUI
+diff --git a/submodules/InstantPageUI/Sources/InstantPageWebEmbedNode.swift b/submodules/InstantPageUI/Sources/InstantPageWebEmbedNode.swift
+index 300745d8..9ed6aa34 100644
+--- a/submodules/InstantPageUI/Sources/InstantPageWebEmbedNode.swift
++++ b/submodules/InstantPageUI/Sources/InstantPageWebEmbedNode.swift
+@@ -1,3 +1,33 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import TelegramCore
++import AsyncDisplayKit
++import Display
++import TelegramPresentationData
++
++/// Vesper No-WebKit build: Instant View web embeds replaced with native notice + FirefoxD handoff.
++final class InstantPageWebEmbedNode: ASDisplayNode, InstantPageNode {
++    let url: String?
++    let html: String?
++    let updateWebEmbedHeight: (CGFloat) -> Void
++    private let noticeView: UIView
++    init(frame: CGRect, url: String?, html: String?, enableScrolling: Bool, updateWebEmbedHeight: @escaping (CGFloat) -> Void) {
++        self.url = url
++        self.html = html
++        self.updateWebEmbedHeight = updateWebEmbedHeight
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Instant View Web Embed", urlString: url)
++        super.init()
++        self.frame = frame
++        self.view.addSubview(self.noticeView)
++    }
++    func transitionNode(media: InstantPageMedia) -> (ASDisplayNode, CGRect, () -> (UIView?, UIView?))? { return nil }
++    func updateHiddenMedia(media: InstantPageMedia?) {}
++    func updateIsVisible(_ isVisible: Bool) {}
++    func updateLayout(size: CGSize, transition: ContainedViewLayoutTransition) { self.noticeView.frame = CGRect(origin: .zero, size: size) }
++    func update(strings: PresentationStrings, theme: InstantPageTheme) { self.noticeView.backgroundColor = theme.pageBackgroundColor }
++}
++#else
+ import Foundation
+ import UIKit
+ import TelegramCore
+@@ -129,3 +159,5 @@ final class InstantPageWebEmbedNode: ASDisplayNode, InstantPageNode {
+     func update(strings: PresentationStrings, theme: InstantPageTheme) {
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/SettingsUI/Sources/Data and Storage/WebBrowserSettingsController.swift b/submodules/SettingsUI/Sources/Data and Storage/WebBrowserSettingsController.swift
+index c5edeaae..7c43278b 100644
+--- a/submodules/SettingsUI/Sources/Data and Storage/WebBrowserSettingsController.swift	
++++ b/submodules/SettingsUI/Sources/Data and Storage/WebBrowserSettingsController.swift	
+@@ -11,7 +11,9 @@ import AccountContext
+ import OpenInExternalAppUI
+ import ItemListPeerActionItem
+ import UndoUI
++#if !VESPER_NO_WEBKIT
+ import WebKit
++#endif
+ import PersistentStringHash
+ 
+ private final class WebBrowserSettingsControllerArguments {
+@@ -454,7 +456,9 @@ public func webBrowserSettingsController(context: AccountContext) -> ViewControl
+             actions: [
+                 TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                 TextAlertAction(type: .defaultAction, title: presentationData.strings.WebBrowser_ClearCookies_ClearConfirmation_Clear, action: {
++                    #if !VESPER_NO_WEBKIT
+                     WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeCookies, WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeSessionStorage], modifiedSince: Date(timeIntervalSince1970: 0), completionHandler:{})
++                    #endif
+                             
+                     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                     controller?.present(UndoOverlayController(
+@@ -486,7 +490,9 @@ public func webBrowserSettingsController(context: AccountContext) -> ViewControl
+             actions: [
+                 TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                 TextAlertAction(type: .defaultAction, title: presentationData.strings.WebBrowser_ClearCache_ClearConfirmation_Clear, action: {
++                    #if !VESPER_NO_WEBKIT
+                     WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: Date(timeIntervalSince1970: 0), completionHandler:{})
++                    #endif
+                             
+                     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                     controller?.present(UndoOverlayController(
+diff --git a/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift b/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
+index 81153ff7..1d2ccd1e 100644
+--- a/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
++++ b/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
+@@ -6,7 +6,9 @@ import SwiftSignalKit
+ import Display
+ import TelegramPresentationData
+ import TelegramUIPreferences
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import AccountContext
+ import TemporaryCachedPeerDataManager
+ import AlertUI
+@@ -616,7 +618,9 @@ final class ChatRecentActionsControllerNode: ViewControllerTracingNode {
+                             items.append(.action(ContextMenuActionItem(text: strongSelf.presentationData.strings.Conversation_AddToReadingList, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                                 f(.default)
+                                 if let link = URL(string: url) {
++                                    #if !VESPER_NO_WEBKIT
+                                     let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                                    #endif
+                                 }
+                             })))
+                         }
+diff --git a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/BUILD b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/BUILD
+index 01971655..891f3d9d 100644
+--- a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/BUILD
++++ b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/BUILD
+@@ -55,11 +55,13 @@ cc_library(
+ config_setting(
+     name = "wr_engine_jsc_define",
+     define_values = {"wr_engine_jsc": "1"},
++    flag_values = {"//Telegram:vesper_no_webkit": "False"},
+ )
+ 
+ config_setting(
+     name = "macos_host",
+     constraint_values = ["@platforms//os:macos"],
++    flag_values = {"//Telegram:vesper_no_webkit": "False"},
+ )
+ 
+ selects.config_setting_group(
+@@ -68,13 +70,18 @@ selects.config_setting_group(
+ )
+ 
+ # The JSC backend (Sources/Engine/JSC/): the only target that includes JavaScriptCore.
++# Excluded unconditionally when --//Telegram:vesper_no_webkit=true.
+ cc_library(
+     name = "WidgetRuntimeJSC",
+     srcs = glob(["Sources/Engine/JSC/*.cpp"]),
+     hdrs = glob(["Sources/Engine/JSC/*.h"]),
+     includes = ["."],
+     copts = WR_COPTS,
+-    linkopts = ["-framework", "JavaScriptCore"],
++    linkopts = select({
++        "//Telegram:vesper_no_webkit_enabled": [],
++        "//conditions:default": ["-framework", "JavaScriptCore"],
++    }),
++    tags = ["manual"],
+     deps = [":WidgetRuntimeEngine"],
+ )
+ 
+diff --git a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCCx.h b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCCx.h
+index b4c90113..e0108919 100644
+--- a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCCx.h
++++ b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCCx.h
+@@ -4,7 +4,9 @@
+ // nothing of ours. Its handles to JSC (jsc::raw, jsc::local) are for the backend's own files and tests (JSCValues.h).
+ #pragma once
+ 
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ #include <JavaScriptCore/JavaScriptCore.h>
++#endif
+ #include <pthread.h>
+ 
+ #include <array>
+diff --git a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCGlue.h b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCGlue.h
+index 788a366f..145a786f 100644
+--- a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCGlue.h
++++ b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCGlue.h
+@@ -2,7 +2,9 @@
+ // Sources/Support/Errors.h, as QuickJSErrors.h is QuickJS's).
+ #pragma once
+ 
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ #include <JavaScriptCore/JavaScriptCore.h>
++#endif
+ 
+ #include "Sources/Engine/JSC/JSCCx.h"
+ #include "Sources/Support/Errors.h"
+diff --git a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCHeap.h b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCHeap.h
+index 70112e42..eb5b671b 100644
+--- a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCHeap.h
++++ b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCHeap.h
+@@ -14,7 +14,9 @@
+ //   a dead owner: their Map died with it, so releasing one touches nothing of JSC's but a protected primitive.
+ #pragma once
+ 
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ #include <JavaScriptCore/JavaScriptCore.h>
++#endif
+ 
+ #include <atomic>
+ #include <cstdint>
+diff --git a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCPrivate.h b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCPrivate.h
+index ca4d0a71..a21de147 100644
+--- a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCPrivate.h
++++ b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCPrivate.h
+@@ -6,7 +6,9 @@
+ // (Tests/JSC/Expectations.md).
+ #pragma once
+ 
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ #include <JavaScriptCore/JavaScriptCore.h>
++#endif
+ 
+ #if !defined(NDEBUG)
+ extern "C" {
+diff --git a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCValues.h b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCValues.h
+index ef9dffb3..d54fad07 100644
+--- a/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCValues.h
++++ b/submodules/TelegramUI/Components/MessageWidget/WidgetRuntime/Sources/Engine/JSC/JSCValues.h
+@@ -3,7 +3,9 @@
+ // file that names JavaScriptCore.
+ #pragma once
+ 
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ #include <JavaScriptCore/JavaScriptCore.h>
++#endif
+ 
+ #include "Sources/Engine/JSC/JSCCx.h"
+ #include "Sources/Engine/JSC/JSCHeap.h"
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
+index 939eafa5..d8c7e39f 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
+@@ -27,7 +27,9 @@ import SearchUI
+ import ContextUI
+ import AlertComponent
+ import OpenInExternalAppUI
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import GalleryUI
+ import LegacyUI
+ import MapResourceToAvatarSizes
+@@ -1257,7 +1259,9 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
+                 }, action: { _, f in
+                     f(.default)
+                     if let link = URL(string: url) {
++                        #if !VESPER_NO_WEBKIT
+                         let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                        #endif
+                     }
+                 })))
+                 
+diff --git a/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMessageHandler.swift b/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMessageHandler.swift
+index 0aa4f8e2..b233e6fb 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMessageHandler.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMessageHandler.swift
+@@ -1,6 +1,8 @@
+ import Foundation
+ import UIKit
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import Display
+ import AsyncDisplayKit
+ import SwiftSignalKit
+@@ -379,7 +381,9 @@ final class ProfileMessageHandler {
+         }, action: { _, f in
+             f(.default)
+             if let link = URL(string: url) {
++                #if !VESPER_NO_WEBKIT
+                 let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                #endif
+             }
+         })))
+         let source: ContextContentSource
+diff --git a/submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift b/submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift
+index 67ff0d7a..94a5a74a 100644
+--- a/submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift
++++ b/submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift
+@@ -33,7 +33,9 @@ import PresentationDataUtils
+ import TextFieldComponent
+ import StickerPackPreviewUI
+ import OpenInExternalAppUI
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import WebPBinding
+ import ContextUI
+ import ChatScheduleTimeController
+@@ -3614,7 +3616,9 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
+                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor)
+             }, action: { _, f in
+                 f(.default)
++                #if !VESPER_NO_WEBKIT
+                 let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                #endif
+             })))
+         }
+ 
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
+index bacb57f8..2c1bedd7 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
+index 0b210465..5beced62 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerMediaRecording.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerNavigationButtonAction.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerNavigationButtonAction.swift
+index bb7470b2..ad8a1ec4 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerNavigationButtonAction.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerNavigationButtonAction.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift
+index 90f10ea7..52b4943c 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift
+@@ -16,7 +16,9 @@ import TelegramUIPreferences
+ import UrlEscaping
+ import UrlWhitelist
+ import OpenInExternalAppUI
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import TelegramPresentationData
+ 
+ private struct ChatLinkOpenMode {
+@@ -306,7 +308,9 @@ extension ChatControllerImpl {
+                         items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.Conversation_AddToReadingList, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                             f(.default)
+                             if let link = URL(string: url) {
++                                #if !VESPER_NO_WEBKIT
+                                 let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                                #endif
+                             }
+                         })))
+                     }
+@@ -371,7 +375,9 @@ extension ChatControllerImpl {
+                     items.append(ActionSheetButtonItem(title: self.presentationData.strings.Conversation_AddToReadingList, color: .accent, action: { [weak actionSheet] in
+                         actionSheet?.dismissAnimated()
+                         if let link = URL(string: url) {
++                            #if !VESPER_NO_WEBKIT
+                             let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                            #endif
+                         }
+                     }))
+                 }
+@@ -477,7 +483,9 @@ extension ChatControllerImpl {
+                         f(.default)
+ 
+                         if let link = URL(string: url) {
++                            #if !VESPER_NO_WEBKIT
+                             let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                            #endif
+                         }
+                     }))
+                 )
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift
+index e3588408..84d6d22c 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenViewOnceMediaMessage.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenViewOnceMediaMessage.swift
+index a40fe91b..190c8521 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenViewOnceMediaMessage.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenViewOnceMediaMessage.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerReport.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerReport.swift
+index e32b23af..6aeba451 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerReport.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerReport.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift
+index fb6e199c..450fd47f 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerThemeManagement.swift
+@@ -4,7 +4,9 @@ import SwiftSignalKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import MobileCoreServices
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/ChatController.swift b/submodules/TelegramUI/Sources/ChatController.swift
+index 51ea8df4..3ce2436b 100644
+--- a/submodules/TelegramUI/Sources/ChatController.swift
++++ b/submodules/TelegramUI/Sources/ChatController.swift
+@@ -6,7 +6,9 @@ import Display
+ import AsyncDisplayKit
+ import TelegramCore
+ import ChatCompanion
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import UniformTypeIdentifiers
+ import Intents
+ import LegacyComponents
+diff --git a/submodules/TelegramUI/Sources/TextLinkHandling.swift b/submodules/TelegramUI/Sources/TextLinkHandling.swift
+index 8a3f1c92..4411cccb 100644
+--- a/submodules/TelegramUI/Sources/TextLinkHandling.swift
++++ b/submodules/TelegramUI/Sources/TextLinkHandling.swift
+@@ -6,7 +6,9 @@ import SwiftSignalKit
+ import TelegramUIPreferences
+ import AccountContext
+ import AccountContext
++#if !VESPER_NO_WEBKIT
+ import SafariServices
++#endif
+ import OpenInExternalAppUI
+ import InstantPageUI
+ import HashtagSearchUI
+@@ -248,7 +250,9 @@ func handleTextLinkActionImpl(context: AccountContext, peerId: EnginePeer.Id?, n
+                     }, action: { _, f in
+                         f(.default)
+                         if let link = URL(string: url) {
++                            #if !VESPER_NO_WEBKIT
+                             let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
++                            #endif
+                         }
+                     })))
+                     presentMenu(items)
+diff --git a/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift b/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift
+index e86ff2b8..6c23bfad 100644
+--- a/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift
++++ b/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift
+@@ -1,3 +1,15 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import WebProxyTransport
++
++/// Vesper No-WebKit build: carrier window host is a no-op because WebProxyWebViewCarrier is disabled.
++final class WebProxyCarrierWindowHost: NSObject, WebProxyCarrierViewHost {
++    init(window: UIWindow) { super.init() }
++    func attachCarrierWebView(_ webView: AnyObject) {}
++    func detachCarrierWebView(_ webView: AnyObject) {}
++}
++#else
+ import Foundation
+ import UIKit
+ import WebKit
+@@ -41,3 +53,5 @@ final class WebProxyCarrierWindowHost: WebProxyCarrierViewHost {
+         webView.removeFromSuperview()
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/TelegramUniversalVideoContent/Sources/GenericEmbedImplementation.swift b/submodules/TelegramUniversalVideoContent/Sources/GenericEmbedImplementation.swift
+index c525db9e..043e0e79 100644
+--- a/submodules/TelegramUniversalVideoContent/Sources/GenericEmbedImplementation.swift
++++ b/submodules/TelegramUniversalVideoContent/Sources/GenericEmbedImplementation.swift
+@@ -1,3 +1,9 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++final class GenericEmbedImplementation {
++    init(url: String = "") {}
++}
++#else
+ import Foundation
+ import WebKit
+ import SwiftSignalKit
+@@ -86,3 +92,5 @@ final class GenericEmbedImplementation: WebEmbedImplementation {
+     func callback(url: URL) {
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/TelegramUniversalVideoContent/Sources/TwitchEmbedImplementation.swift b/submodules/TelegramUniversalVideoContent/Sources/TwitchEmbedImplementation.swift
+index 58fadf78..a0d136a5 100644
+--- a/submodules/TelegramUniversalVideoContent/Sources/TwitchEmbedImplementation.swift
++++ b/submodules/TelegramUniversalVideoContent/Sources/TwitchEmbedImplementation.swift
+@@ -1,3 +1,11 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++func isTwitchVideoUrl(_ url: String) -> Bool { return false }
++
++final class TwitchEmbedImplementation {
++    init(url: String = "") {}
++}
++#else
+ import Foundation
+ import WebKit
+ import SwiftSignalKit
+@@ -118,3 +126,5 @@ final class TwitchEmbedImplementation: WebEmbedImplementation {
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/TelegramUniversalVideoContent/Sources/VimeoEmbedImplementation.swift b/submodules/TelegramUniversalVideoContent/Sources/VimeoEmbedImplementation.swift
+index e4fc8107..6c633746 100644
+--- a/submodules/TelegramUniversalVideoContent/Sources/VimeoEmbedImplementation.swift
++++ b/submodules/TelegramUniversalVideoContent/Sources/VimeoEmbedImplementation.swift
+@@ -1,3 +1,9 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++final class VimeoEmbedImplementation {
++    init(url: String = "") {}
++}
++#else
+ import Foundation
+ import WebKit
+ import SwiftSignalKit
+@@ -276,3 +282,5 @@ final class VimeoEmbedImplementation: WebEmbedImplementation {
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/TelegramUniversalVideoContent/Sources/WebEmbedPlayerNode.swift b/submodules/TelegramUniversalVideoContent/Sources/WebEmbedPlayerNode.swift
+index 781ebfeb..951e040b 100644
+--- a/submodules/TelegramUniversalVideoContent/Sources/WebEmbedPlayerNode.swift
++++ b/submodules/TelegramUniversalVideoContent/Sources/WebEmbedPlayerNode.swift
+@@ -1,3 +1,41 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import AsyncDisplayKit
++import SwiftSignalKit
++import Display
++import TelegramCore
++import UniversalMediaPlayer
++
++public enum WebEmbedType {
++    case youtube(id: String, timestamp: Int)
++    case vimeo(id: String, timestamp: Int)
++    case twitch(url: String)
++    case generic(url: String)
++}
++
++public func webEmbedType(content: TelegramMediaWebpageLoadedContent, forcedTimestamp: Int? = nil) -> WebEmbedType {
++    return .generic(url: content.url)
++}
++
++/// Vesper No-WebKit build: embedded web video players replaced with native notice + FirefoxD handoff.
++final class WebEmbedPlayerNode: ASDisplayNode {
++    var status: Signal<MediaPlayerStatus, NoError> { return .single(MediaPlayerStatus(generationTimestamp: 0, duration: 0, dimensions: .zero, timestamp: 0, baseRate: 1.0, seekId: 0, status: .paused, soundEnabled: true)) }
++    var ready: Signal<Bool, NoError> { return .single(false) }
++    private let noticeView: UIView
++    init(impl: AnyObject? = nil, intrinsicDimensions: CGSize = .zero, url: String? = nil) {
++        self.noticeView = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Web Video Embed", urlString: url, backgroundColor: .black)
++        super.init()
++        self.view.addSubview(self.noticeView)
++    }
++    func play() {}
++    func pause() {}
++    func togglePlayPause() {}
++    func seek(timestamp: Double) {}
++    func setBaseRate(_ baseRate: Double) {}
++    func notifyPlaybackControlsHidden(_ hidden: Bool) {}
++}
++#else
+ import Foundation
+ import UIKit
+ import AsyncDisplayKit
+@@ -238,3 +276,5 @@ final class WebEmbedPlayerNode: ASDisplayNode, WKNavigationDelegate {
+     func setNativePictureInPictureIsActive(_ value: Bool) {
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/TelegramUniversalVideoContent/Sources/YoutubeEmbedImplementation.swift b/submodules/TelegramUniversalVideoContent/Sources/YoutubeEmbedImplementation.swift
+index 33c4a2be..ae606e45 100644
+--- a/submodules/TelegramUniversalVideoContent/Sources/YoutubeEmbedImplementation.swift
++++ b/submodules/TelegramUniversalVideoContent/Sources/YoutubeEmbedImplementation.swift
+@@ -1,3 +1,9 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++final class YoutubeEmbedImplementation {
++    init(url: String = "") {}
++}
++#else
+ import Foundation
+ import Display
+ import TelegramCore
+@@ -688,3 +694,5 @@ public final class YoutubeEmbedFramePreview: FramePreview {
+         self.currentFrameDisposable.set(nil)
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/UIKitRuntimeUtils/BUILD b/submodules/UIKitRuntimeUtils/BUILD
+index a2a6c449..1587131e 100644
+--- a/submodules/UIKitRuntimeUtils/BUILD
++++ b/submodules/UIKitRuntimeUtils/BUILD
+@@ -24,8 +24,10 @@ objc_library(
+     sdk_frameworks = [
+       "Foundation",
+       "UIKit",
+-      "WebKit",
+-    ],
++    ] + select({
++      "//Telegram:vesper_no_webkit_enabled": [],
++      "//conditions:default": ["WebKit"],
++    }),
+     visibility = [
+         "//visibility:public",
+     ],
+diff --git a/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.h b/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.h
+index 877ebed3..a78514da 100644
+--- a/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.h
++++ b/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.h
+@@ -1,5 +1,7 @@
+ #import <UIKit/UIKit.h>
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ #import <WebKit/WebKit.h>
++#endif
+ 
+ typedef NS_OPTIONS(NSUInteger, UIResponderDisableAutomaticKeyboardHandling) {
+     UIResponderDisableAutomaticKeyboardHandlingForward = 1 << 0,
+@@ -120,6 +122,8 @@ void snapshotViewByDrawingInContext(UIView * _Nonnull view);
+ @interface WebHelpers : NSObject
+ 
+ + (dispatch_block_t _Nonnull)addTrustedDomain:(NSString * _Nonnull)domain;
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ + (void)forceRefreshTrustedDomains:(WKWebsiteDataStore * _Nonnull)websiteDataStore;
++#endif
+ 
+ @end
+diff --git a/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.m b/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.m
+index 19ffaf5b..f0855e9b 100644
+--- a/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.m
++++ b/submodules/UIKitRuntimeUtils/Source/UIKitRuntimeUtils/UIViewController+Navigation.m
+@@ -632,6 +632,7 @@ static NSMutableDictionary<NSString *, TrustedWebRecord *> *trustedWebRecords()
+     };
+ }
+ 
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+ + (void)forceRefreshTrustedDomains:(WKWebsiteDataStore * _Nonnull)websiteDataStore {
+     static void (*reinitializeFunction)(CFTypeRef dataStoreRef) = nil;
+     static dispatch_once_t onceToken;
+@@ -644,18 +645,21 @@ static NSMutableDictionary<NSString *, TrustedWebRecord *> *trustedWebRecords()
+         reinitializeFunction((__bridge CFTypeRef)(websiteDataStore));
+     }
+ }
++#endif
+ 
+ @end
+ 
+ @implementation NSBundle (Telegram)
+ 
+ - (id)_65087dc8_objectForInfoDictionaryKey:(NSString *)key {
++#if !defined(VESPER_NO_WEBKIT) || !VESPER_NO_WEBKIT
+     if ([key isEqualToString:@"WKAppBoundDomains"]) {
+         NSArray *result = [WebHelpers threadSafeTrustedDomains];
+         if (result.count != 0) {
+             return result;
+         }
+     }
++#endif
+     return [self _65087dc8_objectForInfoDictionaryKey:key];
+ }
+ 
+diff --git a/submodules/WebProxyTransport/Sources/WebProxyViewAttachment.swift b/submodules/WebProxyTransport/Sources/WebProxyViewAttachment.swift
+index f22954f5..cd55684a 100644
+--- a/submodules/WebProxyTransport/Sources/WebProxyViewAttachment.swift
++++ b/submodules/WebProxyTransport/Sources/WebProxyViewAttachment.swift
+@@ -1,3 +1,20 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++
++/// Vesper No-WebKit build: WebProxy WKWebView transport is disabled (MTProto unaffected).
++public protocol WebProxyCarrierViewHost: AnyObject {
++    func attachCarrierWebView(_ webView: AnyObject)
++    func detachCarrierWebView(_ webView: AnyObject)
++}
++
++final class WebProxyViewAttachment {
++    private weak var host: WebProxyCarrierViewHost?
++    private var webView: AnyObject?
++    init() {}
++    func setHost(_ host: WebProxyCarrierViewHost?) { self.host = host }
++    func setWebView(_ webView: AnyObject?) { self.webView = webView }
++}
++#else
+ import Foundation
+ import WebKit
+ 
+@@ -48,3 +65,5 @@ final class WebProxyViewAttachment {
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/WebProxyTransport/Sources/WebProxyWebViewCarrier.swift b/submodules/WebProxyTransport/Sources/WebProxyWebViewCarrier.swift
+index 30fadaaf..fab980df 100644
+--- a/submodules/WebProxyTransport/Sources/WebProxyWebViewCarrier.swift
++++ b/submodules/WebProxyTransport/Sources/WebProxyWebViewCarrier.swift
+@@ -1,3 +1,23 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++
++enum WebProxyPageMessage {
++    case binary(Data)
++    case control(String)
++}
++
++/// Vesper No-WebKit build: WebView-backed proxy carrier fails closed by returning nil.
++final class WebProxyWebViewCarrier: NSObject {
++    let nonce: String = ""
++    var hostedWebView: AnyObject { return NSObject() }
++    init?(configuration: WebProxyConfiguration, generation: UInt64, received: @escaping (UInt64, WebProxyPageMessage) -> Void, failed: @escaping (UInt64, WebProxyCarrierFailure) -> Void) {
++        return nil
++    }
++    func start() {}
++    func invalidate() {}
++    func send(data: Data) {}
++}
++#else
+ import Foundation
+ import WebKit
+ 
+@@ -445,3 +465,5 @@ final class WebProxyWebViewCarrier: NSObject, WKNavigationDelegate, WKUIDelegate
+         return WebProxyWebViewHardening.javaScriptString(value)
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/WebProxyTransport/Sources/WebProxyWebViewHardening.swift b/submodules/WebProxyTransport/Sources/WebProxyWebViewHardening.swift
+index f4cb84c4..fc270115 100644
+--- a/submodules/WebProxyTransport/Sources/WebProxyWebViewHardening.swift
++++ b/submodules/WebProxyTransport/Sources/WebProxyWebViewHardening.swift
+@@ -1,3 +1,11 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++
++enum WebProxyWebViewHardening {
++    static func contentSecurityPolicy(host: String) -> String { return "default-src 'none'" }
++    static func script(host: String, flag: String) -> String { return "" }
++}
++#else
+ import Foundation
+ import WebKit
+ 
+@@ -141,3 +149,5 @@ enum WebProxyWebViewHardening {
+         return String(array.dropFirst().dropLast())
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/WebUI/Sources/WebAppController.swift b/submodules/WebUI/Sources/WebAppController.swift
+index 4122af33..20eb253a 100644
+--- a/submodules/WebUI/Sources/WebAppController.swift
++++ b/submodules/WebUI/Sources/WebAppController.swift
+@@ -1,3 +1,136 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import Display
++import AsyncDisplayKit
++import TelegramCore
++import SwiftSignalKit
++import TelegramPresentationData
++import AccountContext
++import AttachmentUI
++
++public struct WebAppParameters {
++    public enum Source {
++        case generic
++        case botMenu
++        case menu
++        case inline
++        case simple
++        case settings
++    }
++    public let source: Source
++    public let peerId: EnginePeer.Id
++    public let botId: EnginePeer.Id
++    public let botName: String
++    public let botVerified: Bool
++    public let botAddress: String
++    public let appName: String?
++    public let url: String?
++    public let queryId: Int64?
++    public let payload: String?
++    public let buttonText: String?
++    public let keepAliveSignal: Signal<Never, KeepWebViewError>?
++    public let forceHasSettings: Bool
++    public let fullSize: Bool
++    public let isFullscreen: Bool
++    public let isOnramp: Bool
++    public init(source: Source, peerId: EnginePeer.Id, botId: EnginePeer.Id, botName: String, botVerified: Bool, botAddress: String, appName: String?, url: String?, queryId: Int64?, payload: String?, buttonText: String?, keepAliveSignal: Signal<Never, KeepWebViewError>?, forceHasSettings: Bool, fullSize: Bool, isFullscreen: Bool = false, isOnramp: Bool = false) {
++        self.source = source; self.peerId = peerId; self.botId = botId; self.botName = botName; self.botVerified = botVerified; self.botAddress = botAddress; self.appName = appName; self.url = url; self.queryId = queryId; self.payload = payload; self.buttonText = buttonText; self.keepAliveSignal = keepAliveSignal; self.forceHasSettings = forceHasSettings; self.fullSize = fullSize; self.isFullscreen = isFullscreen; self.isOnramp = isOnramp
++    }
++}
++
++public func generateWebAppThemeParams(_ theme: PresentationTheme) -> [String: Any] { return [:] }
++
++/// Vesper No-WebKit build: Mini Apps controller renders native notice + optional FirefoxD handoff.
++public final class WebAppController: ViewController, AttachmentContainable {
++    public var requestAttachmentMenuExpansion: () -> Void = {}
++    public var updateNavigationStack: (@escaping ([AttachmentContainable]) -> ([AttachmentContainable], AttachmentMediaPickerContext?)) -> Void = { _ in }
++    public var parentController: () -> ViewController? = { return nil }
++    public var updateTabBarAlpha: (CGFloat, ContainedViewLayoutTransition) -> Void = { _, _ in }
++    public var updateTabBarVisibility: (Bool, ContainedViewLayoutTransition) -> Void = { _, _ in }
++    public var cancelPanGesture: () -> Void = {}
++    public var isContainerPanning: () -> Bool = { return false }
++    public var isContainerExpanded: () -> Bool = { return false }
++    public let source: WebAppParameters.Source
++    public let botId: EnginePeer.Id
++    public var isFullscreen: Bool
++    public var openUrl: (String, Bool, Bool, @escaping () -> Void) -> Void = { _, _, _, _ in }
++    public var getNavigationController: () -> NavigationController? = { return nil }
++    public var completion: () -> Void = {}
++    public var requestSwitchInline: (String, [ReplyMarkupButtonRequestPeerType]?, @escaping () -> Void) -> Void = { _, _, _ in }
++    public var verifyAgeCompletion: ((Int) -> Void)?
++    public var isMinimized: Bool = false
++    public var isMinimizable: Bool { return false }
++    public var isInnerPanGestureEnabled: (() -> Bool)? { return nil }
++    public var minimizedIcon: UIImage? { return nil }
++    public var mediaPickerContext: AttachmentMediaPickerContext? { return nil }
++    public var loadingProgress: Signal<CGFloat?, NoError> { return .single(nil) }
++    public var mainButtonState: Signal<AttachmentMainButtonState?, NoError> { return .single(nil) }
++    public var secondaryButtonState: Signal<AttachmentMainButtonState?, NoError> { return .single(nil) }
++    public var bottomPanelBackgroundColor: Signal<UIColor?, NoError> { return .single(nil) }
++
++    private let noticeURL: String?
++    private let presentationData: PresentationData
++
++    public init(context: AccountContext, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, params: WebAppParameters, replyToMessageId: EngineMessage.Id?, threadId: Int64?) {
++        self.source = params.source
++        self.botId = params.botId
++        self.isFullscreen = params.isFullscreen
++        self.noticeURL = params.url
++        self.presentationData = updatedPresentationData?.initial ?? context.sharedContext.currentPresentationData.with { $0 }
++        super.init(navigationBarPresentationData: NavigationBarPresentationData(presentationData: self.presentationData))
++        self.title = params.botName
++    }
++    required init(coder aDecoder: NSCoder) { fatalError("init(coder:) has not been implemented") }
++    public override func loadDisplayNode() {
++        let node = ViewControllerTracingNode()
++        node.view.addSubview(VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Telegram Mini Apps", urlString: self.noticeURL, backgroundColor: self.presentationData.theme.list.plainBackgroundColor))
++        self.displayNode = node
++        self.displayNodeDidLoad()
++    }
++    public override func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
++        super.containerLayoutUpdated(layout, transition: transition)
++        self.displayNode.view.subviews.first?.frame = CGRect(origin: .zero, size: layout.size)
++    }
++    public func beforeMaximize(navigationController: NavigationController, completion: @escaping () -> Void) { completion() }
++    public func loadExternal(url: String) {
++        Task { @MainActor in VesperNoWebKitHandoff.openInFirefoxDOrCopy(rawURL: url) }
++    }
++    public func isContainerPanningUpdated(_ isPanning: Bool) {}
++    public func prepareForReuse() {}
++    public func refresh() {}
++    public func requestDismiss(completion: @escaping () -> Void) { self.dismiss(); completion() }
++    public func requestMinimize(topEdgeOffset: CGFloat?, initialVelocity: CGFloat?) {}
++    public func shouldDismissImmediately() -> Bool { return true }
++    public func makeContentSnapshotView() -> UIView? { return self.displayNode.view.snapshotView(afterScreenUpdates: false) }
++}
++
++public func standaloneWebAppController(
++    context: AccountContext,
++    updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil,
++    params: WebAppParameters,
++    threadId: Int64?,
++    openUrl: @escaping (String, Bool, Bool, @escaping () -> Void) -> Void,
++    requestSwitchInline: @escaping (String, [ReplyMarkupButtonRequestPeerType]?, @escaping () -> Void) -> Void = { _, _, _ in },
++    getInputContainerNode: @escaping () -> (CGFloat, ASDisplayNode, () -> AttachmentController.InputPanelTransition?)? = { return nil },
++    completion: @escaping () -> Void = {},
++    willDismiss: @escaping () -> Void = {},
++    didDismiss: @escaping () -> Void = {},
++    getNavigationController: @escaping () -> NavigationController? = { return nil },
++    getSourceRect: (() -> CGRect?)? = nil,
++    verifyAgeCompletion: ((Int) -> Void)? = nil,
++    onControllerCreated: @escaping (WebAppController) -> Void = { _ in }
++) -> ViewController {
++    let controller = WebAppController(context: context, updatedPresentationData: updatedPresentationData, params: params, replyToMessageId: nil, threadId: threadId)
++    controller.openUrl = openUrl
++    controller.completion = completion
++    controller.getNavigationController = getNavigationController
++    controller.requestSwitchInline = requestSwitchInline
++    controller.verifyAgeCompletion = verifyAgeCompletion
++    onControllerCreated(controller)
++    return controller
++}
++#else
+ import Foundation
+ import UIKit
+ @preconcurrency import WebKit
+@@ -4745,3 +4878,5 @@ private struct WebAppConfiguration {
+         }
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+diff --git a/submodules/WebUI/Sources/WebAppWebView.swift b/submodules/WebUI/Sources/WebAppWebView.swift
+index 18a7b8de..a8841cab 100644
+--- a/submodules/WebUI/Sources/WebAppWebView.swift
++++ b/submodules/WebUI/Sources/WebAppWebView.swift
+@@ -1,3 +1,23 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++import Display
++import TelegramCore
++
++/// Vesper No-WebKit build: Mini Apps WebView replaced with native UIKit notice + FirefoxD handoff.
++final class WebAppWebView: UIView {
++    var handleScriptMessage: (Any) -> Void = { _ in }
++    private(set) var trustedOrigin: String?
++    var customInsets: UIEdgeInsets = .zero
++    init(account: Account) {
++        super.init(frame: .zero)
++        let notice = VesperNoWebKitHandoff.makeDisabledNoticeView(feature: "Mini Apps")
++        notice.autoresizingMask = [.flexibleWidth, .flexibleHeight]
++        self.addSubview(notice)
++    }
++    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
++}
++#else
+ import Foundation
+ import UIKit
+ import Display
+@@ -395,3 +415,5 @@ private func normalizedOrigin(scheme: String?, host: String?, port: Int?) -> Str
+         return "\(scheme)://\(host)"
+     }
+ }
++
++#endif // !VESPER_NO_WEBKIT
+
+diff --git a/submodules/Display/Source/VesperNoWebKitHandoff.swift b/submodules/Display/Source/VesperNoWebKitHandoff.swift
+new file mode 100644
+index 00000000..4c8c9ee5
+--- /dev/null
++++ b/submodules/Display/Source/VesperNoWebKitHandoff.swift
+@@ -0,0 +1,162 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++
++/// Shared Vesper No-WebKit security boundary helper (zero WebKit/SafariServices/JavaScriptCore).
++/// - Displays a clear native UIKit notice (RU/EN) whenever embedded web content is requested.
++/// - Routes user-initiated http(s) links to FirefoxD (`firefoxd://` -> `firefox://`) with
++///   RFC 3986 percent-encoding and Copy Link fallback. NEVER auto-launches Safari.
++public enum VesperNoWebKitHandoff {
++    private static let rfc3986Unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
++
++    public static var isRussianLocale: Bool {
++        return Locale.preferredLanguages.first?.lowercased().hasPrefix("ru") == true
++    }
++
++    public static var disabledTitle: String {
++        return isRussianLocale ? "Веб-контент отключён" : "Embedded Web Content Disabled"
++    }
++
++    public static func disabledMessage(for feature: String) -> String {
++        if isRussianLocale {
++            return "\(feature) отключён в сборке Vesper-NoWebKit для защиты устройства. Внешние ссылки открываются только в FirefoxD по вашему подтверждению."
++        }
++        return "\(feature) is disabled in Vesper-NoWebKit for security. External links open only in FirefoxD after your confirmation."
++    }
++
++    public static func encodeRFC3986(_ raw: String) -> String? {
++        return raw.addingPercentEncoding(withAllowedCharacters: rfc3986Unreserved)
++    }
++
++    public static func buildFirefoxDHandoffURL(target rawURL: String, useAlias: Bool = false) -> URL? {
++        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard let parsed = URL(string: trimmed),
++              let scheme = parsed.scheme?.lowercased(),
++              scheme == "http" || scheme == "https",
++              parsed.host != nil,
++              parsed.user == nil,
++              parsed.password == nil,
++              !trimmed.contains("\r"),
++              !trimmed.contains("\n"),
++              let encoded = encodeRFC3986(trimmed) else {
++            return nil
++        }
++        let appScheme = useAlias ? "firefox" : "firefoxd"
++        return URL(string: "\(appScheme)://open-url?url=\(encoded)")
++    }
++
++    @MainActor
++    public static func openInFirefoxDOrCopy(rawURL: String, completion: ((Bool) -> Void)? = nil) {
++        guard let primary = buildFirefoxDHandoffURL(target: rawURL, useAlias: false) else {
++            completion?(false)
++            return
++        }
++        let app = UIApplication.shared
++        if app.canOpenURL(primary) {
++            app.open(primary, options: [:], completionHandler: completion)
++            return
++        }
++        if let alias = buildFirefoxDHandoffURL(target: rawURL, useAlias: true), app.canOpenURL(alias) {
++            app.open(alias, options: [:], completionHandler: completion)
++            return
++        }
++        // Copy sanitized link fallback — NEVER auto-launch Safari.
++        UIPasteboard.general.string = rawURL
++        completion?(false)
++    }
++
++    @MainActor
++    public static func makeDisabledNoticeView(feature: String, urlString: String? = nil, backgroundColor: UIColor = .systemBackground) -> UIView {
++        let container = UIView(frame: .zero)
++        container.backgroundColor = backgroundColor
++
++        let stack = UIStackView()
++        stack.axis = .vertical
++        stack.alignment = .center
++        stack.spacing = 12.0
++        stack.translatesAutoresizingMaskIntoConstraints = false
++
++        let iconView = UIImageView(image: UIImage(systemName: "shield.lefthalf.filled"))
++        iconView.tintColor = .secondaryLabel
++        iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 36, weight: .regular)
++        stack.addArrangedSubview(iconView)
++
++        let titleLabel = UILabel()
++        titleLabel.text = disabledTitle
++        titleLabel.font = .preferredFont(forTextStyle: .headline)
++        titleLabel.textColor = .label
++        titleLabel.textAlignment = .center
++        titleLabel.numberOfLines = 0
++        stack.addArrangedSubview(titleLabel)
++
++        let bodyLabel = UILabel()
++        bodyLabel.text = disabledMessage(for: feature)
++        bodyLabel.font = .preferredFont(forTextStyle: .subheadline)
++        bodyLabel.textColor = .secondaryLabel
++        bodyLabel.textAlignment = .center
++        bodyLabel.numberOfLines = 0
++        stack.addArrangedSubview(bodyLabel)
++
++        if let urlString = urlString, let handoff = buildFirefoxDHandoffURL(target: urlString) {
++            let hostLabel = UILabel()
++            hostLabel.text = URL(string: urlString)?.host ?? urlString
++            hostLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
++            hostLabel.textColor = .tertiaryLabel
++            hostLabel.textAlignment = .center
++            hostLabel.numberOfLines = 2
++            stack.addArrangedSubview(hostLabel)
++
++            let openButton = VesperHandoffButton(type: .system)
++            openButton.targetURL = urlString
++            openButton.accessibilityIdentifier = "vesper.nowebkit.open_firefoxd"
++            openButton.accessibilityHint = handoff.scheme ?? "firefoxd"
++            openButton.setTitle(isRussianLocale ? "Открыть в FirefoxD" : "Open in FirefoxD", for: .normal)
++            openButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
++            stack.addArrangedSubview(openButton)
++
++            let copyButton = VesperHandoffButton(type: .system)
++            copyButton.targetURL = urlString
++            copyButton.copyOnly = true
++            copyButton.accessibilityIdentifier = "vesper.nowebkit.copy_link"
++            copyButton.setTitle(isRussianLocale ? "Скопировать ссылку" : "Copy Link", for: .normal)
++            copyButton.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
++            stack.addArrangedSubview(copyButton)
++        }
++
++        container.addSubview(stack)
++        NSLayoutConstraint.activate([
++            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor),
++            stack.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 24),
++            stack.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -24),
++            stack.centerXAnchor.constraint(equalTo: container.centerXAnchor),
++        ])
++        return container
++    }
++}
++
++private final class VesperHandoffButton: UIButton {
++    var targetURL: String?
++    var copyOnly: Bool = false
++
++    override init(frame: CGRect) {
++        super.init(frame: frame)
++        self.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
++    }
++
++    required init?(coder: NSCoder) {
++        super.init(coder: coder)
++        self.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
++    }
++
++    @objc private func handleTap() {
++        guard let url = self.targetURL else { return }
++        if self.copyOnly {
++            UIPasteboard.general.string = url
++            return
++        }
++        Task { @MainActor in
++            VesperNoWebKitHandoff.openInFirefoxDOrCopy(rawURL: url)
++        }
++    }
++}
++#endif // VESPER_NO_WEBKIT

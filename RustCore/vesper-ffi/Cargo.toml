@@ -1,0 +1,25 @@
+[package]
+name = "vesper-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "vesper_ffi"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+vesper-core = { path = "../vesper-core" }
+vesper-security = { path = "../vesper-security" }
+vesper-cache = { path = "../vesper-cache" }
+vesper-search = { path = "../vesper-search" }
+vesper-storage = { path = "../vesper-storage" }
+vesper-downloads = { path = "../vesper-downloads" }
+vesper-media = { path = "../vesper-media" }
+vesper-filters = { path = "../vesper-filters" }
+vesper-export = { path = "../vesper-export" }
+vesper-indexer = { path = "../vesper-indexer" }
+vesper-network = { path = "../vesper-network" }
+vesper-diagnostics = { path = "../vesper-diagnostics" }

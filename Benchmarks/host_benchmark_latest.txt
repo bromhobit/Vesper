@@ -1,0 +1,15 @@
+# Vesper RustCore Host Benchmark Run
+# Date: 2026-12-26T16:18:32Z
+# Host: Linux x86_64 7.3.7-1-cachyos-deckify-custom
+# Rustc: rustc 1.102.0-nightly (c82ce1563 2026-11-27)
+# Note: Linux host benchmark ONLY — physical iPhone 11 Pro (A13 Bionic) is NOT TESTED.
+
+=== Vesper RustCore Host Benchmarks (Linux x86_64) ===
+NOTE: NOT iPhone 11 Pro / A13 Bionic device measurements.
+security_eval_link: 100000 ops in 10.96 ms (0.110 us/op, denied=60000)
+security_redact_secrets: 50000 ops in 5.87 ms (0.117 us/op, redactions=150000)
+cache_put_get_256b: 50000 pairs in 22.26 ms (0.445 us/pair, evictions=0)
+search_index: 10000 docs in 21.63 ms (2.163 us/doc)
+search_query: 1000 queries in 428.16 ms (428.155 us/query, hits=20000)
+storage_hash_100mib: 96.20 ms (1.02 GiB/s, check=0000000000000000)
+export_json_1k_msgs: 0.22 ms (96924 bytes)

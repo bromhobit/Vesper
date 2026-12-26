@@ -1,0 +1,313 @@
+# Vesper — macOS CI Workflow (Budget-Safe, Pinned Upstream, Binary WebKit Gate)
+#
+# IMPORTANT BUDGET & RUNNER SAFETY:
+#   - Linux preflight runs on push / PR (cheap/free Linux runner).
+#   - ALL macOS jobs run ONLY via manual `workflow_dispatch` — NEVER on push/PR!
+#   - Default `build_target` is `preflight-only` (~1 min) so you can verify Xcode,
+#     SDKs, Bazel, disk & RAM before committing to a ~45-60 min IPA build.
+#
+# SECRETS (set via `gh secret set`, NEVER commit):
+#   - TELEGRAM_API_HASH  (required for baseline/nowebkit/both IPA builds)
+#   - TELEGRAM_API_ID    (optional secret; defaults to 30072531)
+
+name: Vesper CI (Linux Preflight + Manual macOS IPA)
+
+on:
+  push:
+    branches:
+      - main
+      - vesper-main
+  pull_request:
+    branches:
+      - main
+      - vesper-main
+  workflow_dispatch:
+    inputs:
+      build_target:
+        description: "What to build on macOS (default: cheap preflight-only)"
+        required: true
+        default: "preflight-only"
+        type: choice
+        options:
+          - preflight-only
+          - nowebkit
+          - baseline
+          - both
+      macos_runner:
+        description: "GitHub Actions macOS runner image (versions.json asks for Xcode 27.1)"
+        required: true
+        default: "macos-15"
+        type: choice
+        options:
+          - macos-15
+          - macos-26
+          - macos-27
+      override_xcode_version:
+        description: "Override upstream Xcode version check when runner lacks Xcode 27.1"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: vesper-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_REPO: "https://github.com/TelegramMessenger/Telegram-iOS.git"
+  UPSTREAM_COMMIT: "4334a025cfdfcbf10ed5d98d5f07914797e7c19f"
+  UPSTREAM_VERSION: "13.5"
+
+jobs:
+  linux-preflight:
+    name: Linux Preflight (Secrets + No-WebKit + RustCore + Patches)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Vesper
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Secret hygiene scan
+        run: python3 Scripts/check_secrets.py --root . --json /tmp/security-report.json
+
+      - name: Static No-WebKit scan
+        run: python3 Scripts/verify_no_webkit.py --root . --json /tmp/nowebkit-report.json
+
+      - name: Setup Rust nightly toolchain + rust-src + aarch64-apple-ios
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+          targets: aarch64-apple-ios
+
+      - name: RustCore workspace tests
+        run: cargo test --manifest-path RustCore/Cargo.toml --workspace
+
+      - name: Build RustCore host & run SwiftBridge C ABI smoke test
+        run: |
+          cargo build --manifest-path RustCore/Cargo.toml -p vesper-ffi --release
+          cc -O2 -Wall -Wextra -Werror \
+            -IRustCore/vesper-ffi/include \
+            SwiftBridge/Tests/ffi_c_smoke.c \
+            RustCore/target/release/libvesper_ffi.a \
+            -lpthread -ldl -lm \
+            -o /tmp/ffi_c_smoke
+          /tmp/ffi_c_smoke
+
+      - name: Run RustCore host benchmarks (Linux x86_64)
+        run: ./Benchmarks/run_benchmarks.sh
+
+      - name: Upload Linux preflight reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesper-linux-preflight-reports
+          path: |
+            /tmp/security-report.json
+            /tmp/nowebkit-report.json
+            Benchmarks/host_benchmark_latest.txt
+          retention-days: 14
+
+  macos-preflight:
+    name: macOS Preflight (~1 min toolchain & versions.json check)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Vesper
+        uses: actions/checkout@v4
+
+      - name: Inspect runner hardware, Xcode, Swift, SDKs, Bazel
+        run: |
+          echo "=== OS & Hardware ==="
+          sw_vers
+          uname -a
+          sysctl -n hw.ncpu hw.memsize
+          df -h .
+          echo "=== Installed Xcode bundles ==="
+          ls -ld /Applications/Xcode*.app || true
+          echo "=== Active Xcode & Swift ==="
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+          echo "=== Available SDKs ==="
+          xcodebuild -showsdks
+          echo "=== Bazel / Bazelisk ==="
+          if command -v bazelisk >/dev/null 2>&1; then bazelisk --version; fi
+          if command -v bazel >/dev/null 2>&1; then bazel --version; fi
+
+      - name: Shallow-fetch upstream versions.json & check compatibility
+        run: |
+          git init /tmp/tg-ver
+          git -C /tmp/tg-ver remote add origin "${UPSTREAM_REPO}"
+          git -C /tmp/tg-ver fetch --depth 1 origin "${UPSTREAM_COMMIT}"
+          git -C /tmp/tg-ver show "${UPSTREAM_COMMIT}:versions.json" | tee /tmp/upstream-versions.json
+          echo "NOTE: override_xcode_version=${{ inputs.override_xcode_version }}"
+          rm -rf /tmp/tg-ver
+
+  vesper-baseline:
+    name: macOS Build — Vesper-Baseline.ipa (WebKit retained for diff)
+    needs: macos-preflight
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.build_target == 'baseline' || inputs.build_target == 'both')
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
+    timeout-minutes: 90
+    env:
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID || '30072531' }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+    steps:
+      - name: Checkout Vesper
+        uses: actions/checkout@v4
+
+      - name: Restore Bazel disk & repository cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/bazel-vesper
+            ~/.cache/bazel-disk-vesper
+          key: bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-baseline
+          restore-keys: |
+            bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-
+            bazel-vesper-${{ inputs.macos_runner }}-
+
+      - name: Setup Rust nightly + rust-src + aarch64-apple-ios
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+          targets: aarch64-apple-ios
+
+      - name: Install Bazelisk
+        run: |
+          command -v bazelisk >/dev/null 2>&1 || brew install bazelisk
+          bazelisk --version
+
+      - name: Clone pinned Telegram-iOS (${{ env.UPSTREAM_COMMIT }}) & init submodules
+        run: |
+          git init Telegram-iOS
+          git -C Telegram-iOS remote add origin "${UPSTREAM_REPO}"
+          git -C Telegram-iOS fetch --depth 1 origin "${UPSTREAM_COMMIT}"
+          git -C Telegram-iOS checkout --detach "${UPSTREAM_COMMIT}"
+          git -C Telegram-iOS submodule update --init --depth 1 --recursive || true
+
+      - name: Build Vesper-Baseline.ipa & collect dependency report
+        run: |
+          mkdir -p ~/.cache/bazel-disk-vesper Artifacts Build/out
+          OVERRIDE_FLAG=""
+          if [ "${{ inputs.override_xcode_version }}" = "true" ]; then
+            OVERRIDE_FLAG="--override-xcode"
+          fi
+          export VESPER_BAZEL_DISK_CACHE="$HOME/.cache/bazel-disk-vesper"
+          ./Build/macos/build_vesper_macos.sh baseline ${OVERRIDE_FLAG}
+
+      - name: Security & Benchmark reports
+        if: always()
+        run: |
+          python3 Scripts/check_secrets.py --root . --json Artifacts/security-report-baseline.json || true
+          ./Benchmarks/run_benchmarks.sh || true
+          cp Benchmarks/host_benchmark_latest.txt Artifacts/benchmark-report.txt || true
+
+      - name: Upload Vesper-Baseline artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesper-baseline-ipa-${{ inputs.macos_runner }}
+          path: |
+            Artifacts/Vesper-Baseline.ipa
+            Artifacts/dependency-report-baseline.txt
+            Artifacts/security-report-baseline.json
+            Artifacts/benchmark-report.txt
+            Artifacts/SHA256SUMS.txt
+            Build/out/bazel-baseline.log
+          retention-days: 14
+
+  vesper-nowebkit:
+    name: macOS Build — Vesper-NoWebKit.ipa (Strict Binary Gate)
+    needs: macos-preflight
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.build_target == 'nowebkit' || inputs.build_target == 'both')
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
+    timeout-minutes: 90
+    env:
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID || '30072531' }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+    steps:
+      - name: Checkout Vesper
+        uses: actions/checkout@v4
+
+      - name: Restore Bazel disk & repository cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/bazel-vesper
+            ~/.cache/bazel-disk-vesper
+          key: bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-nowebkit
+          restore-keys: |
+            bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-
+            bazel-vesper-${{ inputs.macos_runner }}-
+
+      - name: Setup Rust nightly + rust-src + aarch64-apple-ios
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+          targets: aarch64-apple-ios
+
+      - name: Install Bazelisk
+        run: |
+          command -v bazelisk >/dev/null 2>&1 || brew install bazelisk
+          bazelisk --version
+
+      - name: Clone pinned Telegram-iOS (${{ env.UPSTREAM_COMMIT }}) & init submodules
+        run: |
+          git init Telegram-iOS
+          git -C Telegram-iOS remote add origin "${UPSTREAM_REPO}"
+          git -C Telegram-iOS fetch --depth 1 origin "${UPSTREAM_COMMIT}"
+          git -C Telegram-iOS checkout --detach "${UPSTREAM_COMMIT}"
+          git -C Telegram-iOS submodule update --init --depth 1 --recursive || true
+
+      - name: Build Vesper-NoWebKit.ipa & enforce ZERO WebKit/SafariServices/JSC gate
+        run: |
+          mkdir -p ~/.cache/bazel-disk-vesper Artifacts Build/out
+          OVERRIDE_FLAG=""
+          if [ "${{ inputs.override_xcode_version }}" = "true" ]; then
+            OVERRIDE_FLAG="--override-xcode"
+          fi
+          export VESPER_BAZEL_DISK_CACHE="$HOME/.cache/bazel-disk-vesper"
+          ./Build/macos/build_vesper_macos.sh nowebkit ${OVERRIDE_FLAG}
+
+      - name: Strict Python IPA No-WebKit double-check
+        run: |
+          python3 Scripts/verify_no_webkit.py \
+            --root . \
+            --ipa Artifacts/Vesper-NoWebKit.ipa \
+            --strict-binary \
+            --json Artifacts/nowebkit-report.json
+
+      - name: Security & Benchmark reports
+        if: always()
+        run: |
+          python3 Scripts/check_secrets.py --root . --json Artifacts/security-report-nowebkit.json || true
+          ./Benchmarks/run_benchmarks.sh || true
+          cp Benchmarks/host_benchmark_latest.txt Artifacts/benchmark-report.txt || true
+
+      - name: Upload Vesper-NoWebKit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesper-nowebkit-ipa-${{ inputs.macos_runner }}
+          path: |
+            Artifacts/Vesper-NoWebKit.ipa
+            Artifacts/dependency-report-nowebkit.txt
+            Artifacts/nowebkit-report.json
+            Artifacts/security-report-nowebkit.json
+            Artifacts/benchmark-report.txt
+            Artifacts/SHA256SUMS.txt
+            Build/out/bazel-nowebkit.log
+          retention-days: 14

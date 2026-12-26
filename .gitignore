@@ -1,0 +1,24 @@
+# Secrets (NEVER commit local credentials or keys)
+Config/Secrets.local.xcconfig
+*.p12
+*.mobileprovision
+*.cer
+*.key
+.env
+.env.*
+
+# Upstream clone & large build intermediates
+Telegram-iOS/
+RustCore/target/
+**/target/
+**/build/
+**/.theos/
+Build/out/
+Artifacts/*.ipa
+Artifacts/*.dSYM/
+*.o
+*.a
+*.dylib
+__pycache__/
+*.pyc
+.DS_Store

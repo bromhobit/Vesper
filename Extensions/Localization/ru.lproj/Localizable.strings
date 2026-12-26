@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Vesper — Russian Localization (Primary Language) */
+
+/* Branding & App Identity */
+"vesper.app.name" = "Vesper";
+"vesper.app.tagline" = "Независимый клиент Telegram для iOS";
+"vesper.app.disclaimer" = "Vesper не является официальным продуктом Telegram.";
+"vesper.app.version_format" = "Версия %@ (%@)";
+
+/* Main Vesper Settings Sections (19 sections) */
+"vesper.settings.title" = "Vesper";
+"vesper.settings.section.general" = "Общие";
+"vesper.settings.section.interface" = "Интерфейс";
+"vesper.settings.section.chats" = "Чаты";
+"vesper.settings.section.messages" = "Сообщения";
+"vesper.settings.section.channels" = "Каналы";
+"vesper.settings.section.folders" = "Папки";
+"vesper.settings.section.downloads" = "Загрузки";
+"vesper.settings.section.media" = "Медиа";
+"vesper.settings.section.performance" = "Производительность";
+"vesper.settings.section.battery" = "Энергосбережение";
+"vesper.settings.section.security" = "Безопасность";
+"vesper.settings.section.sessions" = "Авторизации";
+"vesper.settings.section.link_filtering" = "Фильтрация ссылок";
+"vesper.settings.section.firefoxd" = "FirefoxD";
+"vesper.settings.section.storage" = "Хранилище";
+"vesper.settings.section.cache" = "Кеш";
+"vesper.settings.section.rust_core" = "Rust Core";
+"vesper.settings.section.diagnostics" = "Диагностика";
+"vesper.settings.section.about" = "О приложении";
+
+/* Themes */
+"vesper.theme.title" = "Тема оформления";
+"vesper.theme.light" = "Светлая";
+"vesper.theme.dark" = "Тёмная";
+"vesper.theme.amoled_black" = "AMOLED Чёрная";
+"vesper.theme.nocturne_blue" = "Ночной синий";
+"vesper.theme.graphite_minimal" = "Графитовый минимализм";
+"vesper.theme.custom" = "Пользовательская тема";
+"vesper.theme.import" = "Импортировать тему (JSON)";
+"vesper.theme.export" = "Экспортировать тему (JSON)";
+"vesper.theme.reset" = "Сбросить тему по умолчанию";
+"vesper.theme.compact_mode" = "Компактный режим";
+"vesper.theme.font_scale" = "Масштаб шрифта";
+"vesper.theme.blur_effects" = "Эффекты размытия";
+"vesper.theme.reduce_motion" = "Уменьшить анимации";
+
+/* Customization & Interface */
+"vesper.custom.accent_color" = "Акцентный цвет";
+"vesper.custom.chat_bubbles" = "Пузыри сообщений";
+"vesper.custom.avatar_shape" = "Форма аватаров";
+"vesper.custom.hide_stories" = "Скрыть истории";
+"vesper.custom.hide_sponsored" = "Скрыть спонсируемые сообщения";
+"vesper.custom.hide_premium_badges" = "Скрыть значки Premium";
+"vesper.custom.tab_bar_minimal" = "Минимальная нижняя панель";
+"vesper.custom.full_reset_stock" = "Сбросить к стандартному виду";
+"vesper.custom.full_reset_confirm" = "Сбросить все настройки оформления Vesper к исходному виду?";
+
+/* Chats, Messages, Channels & Folders */
+"vesper.chats.pin_limit_note" = "Локальные папки и фильтры хранятся только на устройстве.";
+"vesper.messages.show_exact_time" = "Точное время отправки";
+"vesper.messages.confirm_stickers" = "Подтверждать отправку стикеров";
+"vesper.messages.confirm_calls" = "Подтверждать начало звонков";
+"vesper.messages.copy_clean_text" = "Копировать без метаданных";
+"vesper.channels.compact_posts" = "Компактные посты в каналах";
+"vesper.channels.mute_autoplay" = "Без звука при автопроигрывании";
+"vesper.folders.smart_unread" = "Умная папка «Непрочитанные»";
+"vesper.folders.smart_media" = "Умная папка «Медиа»";
+"vesper.folders.smart_files" = "Умная папка «Файлы»";
+
+/* Media & Video */
+"vesper.media.streaming" = "Потоковое воспроизведение видео";
+"vesper.media.hardware_decode" = "Аппаратное декодирование (VideoToolbox)";
+"vesper.media.quality" = "Качество видео";
+"vesper.media.quality.data_saver" = "Экономия трафика (480p)";
+"vesper.media.quality.balanced" = "Сбалансированное (720p)";
+"vesper.media.quality.high" = "Высокое (1080p)";
+"vesper.media.quality.original" = "Оригинальное качество";
+"vesper.media.autoplay_wifi" = "Автовоспроизведение по Wi-Fi";
+"vesper.media.autoplay_cellular" = "Автовоспроизведение по сотовой сети";
+"vesper.media.autoplay_gifs" = "Автовоспроизведение GIF";
+"vesper.media.mute_default" = "Начинать воспроизведение без звука";
+"vesper.media.pip" = "Картинка в картинке (PiP)";
+"vesper.media.background_audio" = "Фоновое воспроизведение аудио";
+"vesper.media.strip_exif" = "Удалять EXIF при отправке фото";
+"vesper.media.cache_limit" = "Лимит медиа-кеша";
+"vesper.media.clear_cache" = "Очистить кеш медиа";
+"vesper.media.max_resolution" = "Макс. разрешение предпросмотра";
+
+/* Downloads */
+"vesper.downloads.title" = "Менеджер загрузок";
+"vesper.downloads.queue_empty" = "Активных загрузок нет";
+"vesper.downloads.concurrent" = "Параллельные загрузки";
+"vesper.downloads.pause" = "Пауза";
+"vesper.downloads.resume" = "Продолжить";
+"vesper.downloads.cancel" = "Отмена";
+"vesper.downloads.confirm_file" = "Подтверждать загрузку файлов";
+"vesper.downloads.auto_open_disabled" = "Автоматическое открытие файлов отключено";
+
+/* Performance Modes */
+"vesper.perf.mode.title" = "Режим производительности";
+"vesper.perf.mode.performance" = "Максимальная производительность";
+"vesper.perf.mode.balanced" = "Сбалансированный";
+"vesper.perf.mode.battery_saver" = "Энергосбережение";
+"vesper.perf.mode.ultra_light" = "Ультра-лёгкий (для A13)";
+"vesper.perf.mode.thermal_protection" = "Защита от перегрева";
+"vesper.perf.thermal_state" = "Термосостояние";
+"vesper.perf.memory_trim" = "Освободить кеш в памяти";
+
+/* Security Center & Link Filtering */
+"vesper.security.title" = "Центр безопасности";
+"vesper.security.face_id" = "Блокировка Face ID";
+"vesper.security.pin" = "Локальный PIN-код";
+"vesper.security.auto_lock" = "Автоблокировка";
+"vesper.security.app_switcher_blur" = "Размытие в переключателе приложений";
+"vesper.security.notification_privacy" = "Скрывать текст уведомлений";
+"vesper.security.no_webkit_mode" = "Режим без WebKit";
+"vesper.security.no_webkit_note" = "Встроенный браузер, Mini Apps и SFSafariViewController отключены.";
+"vesper.security.sessions_monitor" = "Мониторинг активных сеансов";
+"vesper.security.new_device_alert" = "Оповещение о новом устройстве";
+"vesper.security.two_fa_reminder" = "Проверка 2FA (облачного пароля)";
+"vesper.security.qr_confirm" = "Подтверждать вход по QR-коду";
+"vesper.security.auth_revoked" = "Сеанс был отозван сервером. Выполните повторный вход.";
+"vesper.security.auth_flood_wait" = "Слишком много запросов. Повторите через %ld сек.";
+"vesper.security.auth_duplicated" = "Обнаружен дубликат ключа авторизации. Сеанс завершён.";
+"vesper.security.auth_unregistered" = "Ключ авторизации недействителен.";
+
+/* External Links & FirefoxD */
+"vesper.links.confirm_title" = "Открыть внешнюю ссылку?";
+"vesper.links.domain_label" = "Домен: %@";
+"vesper.links.url_label" = "Адрес: %@";
+"vesper.links.open_firefoxd" = "Открыть в FirefoxD";
+"vesper.links.copy_link" = "Копировать ссылку";
+"vesper.links.cancel" = "Отмена";
+"vesper.links.blocked_title" = "Ссылка заблокирована";
+"vesper.links.blocked_risk_domain" = "Домен находится в локальном списке предварительных индикаторов риска.";
+"vesper.links.blocked_scheme" = "Небезопасная схема URL заблокирована.";
+"vesper.links.blocked_homograph" = "Обнаружен подозрительный IDN/гомограф домен.";
+"vesper.links.firefoxd_missing" = "FirefoxD не установлен. Автоматический переход в Safari отключён.";
+"vesper.links.auto_open_blocked" = "Автоматическое открытие внешних ссылок заблокировано.";
+
+/* WebKitShield */
+"vesper.shield.title" = "WebKitShield (независимый режим)";
+"vesper.shield.no_jailbreak_req" = "Работает без Dopamine, ElleKit и RootHide";
+"vesper.shield.decision.allow" = "Разрешить";
+"vesper.shield.decision.deny" = "Заблокировать";
+"vesper.shield.decision.confirm" = "Требует подтверждения";
+"vesper.shield.decision.external" = "Открыть в FirefoxD";
+"vesper.shield.decision.copy_only" = "Только копирование";
+
+/* Storage, Export & Diagnostics */
+"vesper.storage.export_chat" = "Экспорт чата";
+"vesper.storage.export.html" = "HTML (без скриптов)";
+"vesper.storage.export.json" = "JSON";
+"vesper.storage.export.txt" = "Обычный текст (TXT)";
+"vesper.storage.export.pdf" = "PDF";
+"vesper.storage.search_index" = "Локальный поисковый индекс";
+"vesper.storage.rebuild_index" = "Перестроить индекс";
+"vesper.rust.title" = "Состояние Rust Core";
+"vesper.rust.abi_version" = "Версия ABI: %u";
+"vesper.rust.self_test_pass" = "Самотест пройден";
+"vesper.rust.self_test_fail" = "Ошибка самотеста";
+"vesper.diag.export_report" = "Экспорт отчёта (без секретов)";
+"vesper.diag.not_tested_linux" = "Сборка на Linux: запуск на iPhone не тестировался";
+
+/* Common Actions & Statuses */
+"vesper.action.ok" = "ОК";
+"vesper.action.cancel" = "Отмена";
+"vesper.action.save" = "Сохранить";
+"vesper.action.reset" = "Сбросить";
+"vesper.action.delete" = "Удалить";
+"vesper.action.close" = "Закрыть";
+"vesper.action.done" = "Готово";
+"vesper.status.active" = "Активно";
+"vesper.status.inactive" = "Неактивно";
+"vesper.status.enabled" = "Включено";
+"vesper.status.disabled" = "Отключено";
+"vesper.status.verified" = "Проверено";
+"vesper.status.not_tested" = "Не тестировалось";
+"vesper.status.blocked" = "Заблокировано";

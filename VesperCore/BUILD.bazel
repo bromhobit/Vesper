@@ -1,0 +1,17 @@
+load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+
+swift_library(
+    name = "VesperCore",
+    module_name = "VesperCore",
+    srcs = [
+        "VesperLocalization.swift",
+        "VesperSettingsModels.swift",
+        "VesperSettingsStore.swift",
+        "VesperSettingsController.swift",
+    ],
+    deps = [
+        "//Extensions/Customization:VesperCustomization",
+    ],
+    visibility = ["//visibility:public"],
+    # Zero WebKit / JavaScriptCore / SafariServices dependencies.
+)
