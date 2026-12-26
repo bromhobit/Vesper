@@ -303,21 +303,46 @@ build_profile() {
     printf 'module(\n    name = "build_configuration",\n)\n' > "${cfg_repo}/MODULE.bazel"
     : > "${cfg_repo}/BUILD"
 
-    # Import upstream fake-codesigning certificates & profiles for unsigned CI device IPA builds
+    # Import upstream fake-codesigning certificates & refresh profile ExpirationDate to 2030
     (
       cd "${TELEGRAM_DIR}"
       python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
     )
-    cp "${TELEGRAM_DIR}"/build-system/fake-codesigning/profiles/*.mobileprovision "${cfg_repo}/provisioning/"
-    python3 - "${cfg_repo}/provisioning" <<'PYEOF'
-import os, sys
-pdir = sys.argv[1]
-files = sorted(f for f in os.listdir(pdir) if f.endswith(".mobileprovision"))
-with open(os.path.join(pdir, "BUILD"), "w", encoding="utf-8") as f:
+    security set-key-partition-list -S apple-tool:,apple: -k secret temp.keychain >/dev/null 2>&1 || true
+    python3 - "${TELEGRAM_DIR}/build-system/fake-codesigning/profiles" "${cfg_repo}/provisioning" <<'PYEOF'
+import datetime, os, plistlib, subprocess, sys, tempfile
+
+src_dir, dst_dir = sys.argv[1], sys.argv[2]
+identity = "Apple Distribution: Telegram FZ-LLC (C67CF9S4VU)"
+files = sorted(f for f in os.listdir(src_dir) if f.endswith(".mobileprovision"))
+
+for name in files:
+    src = os.path.join(src_dir, name)
+    dst = os.path.join(dst_dir, name)
+    raw = subprocess.check_output(["security", "cms", "-D", "-i", src])
+    pl = plistlib.loads(raw)
+    pl["ExpirationDate"] = datetime.datetime(2030, 10, 1, 0, 0, 0)
+    pl.pop("DER-Encoded-Profile", None)
+    with tempfile.NamedTemporaryFile(suffix=".plist", delete=False) as tf:
+        plistlib.dump(pl, tf, fmt=plistlib.FMT_XML)
+        tmp_plist = tf.name
+    try:
+        subprocess.check_call([
+            "security", "cms", "-S",
+            "-k", "temp.keychain",
+            "-N", identity,
+            "-i", tmp_plist,
+            "-o", dst,
+        ])
+    finally:
+        os.unlink(tmp_plist)
+
+with open(os.path.join(dst_dir, "BUILD"), "w", encoding="utf-8") as f:
     f.write("exports_files([\n")
     for name in files:
         f.write(f'    "{name}",\n')
     f.write("])\n")
+print(f"    Refreshed {len(files)} fake-codesigning provisioning profiles (ExpirationDate=2030-10-01).")
 PYEOF
 
     python3 - "${cfg_json}" "${cfg_repo}/variables.bzl" "${BAZEL_BIN:-bazelisk}" <<'PYEOF'
