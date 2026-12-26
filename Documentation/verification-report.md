@@ -112,3 +112,40 @@ All **36** `_vesper_*` C ABI symbols declared in `vesper_ffi.h` are verified pre
 ### 6.5 Remaining Unexecuted Boundaries
 - macOS/Xcode/Bazel Swift compilation & final `.ipa` Mach-O `otool -L` verification (`BLOCKED` until owner approves private GitHub repo push + `workflow_dispatch`).
 - Physical iPhone 11 Pro (A13 Bionic) runtime/MTProto/FirefoxD/Face ID/thermal/battery testing (`NOT TESTED`).
+
+---
+
+## 7. Phase 7 Independent Audit — Local Linux `Vesper-NoWebKit.ipa`
+
+**Date:** 2026-12-26 (post `#210`–`#211`)  
+**Verdict: PASS WITH FINDINGS (0 Blockers, 0 Critical/High, 1 Medium, 2 Low/Info)**
+
+Built **100% locally on Linux `x86_64`** (zero macOS, zero GitHub push) using `swift-5.8-ios` + official `TDLib` (`61f2c63`) + `OpenSSL 3.4.1` (`a26d853`) + `RustCore` Stage 2 + `WebKitShield` + `FirefoxD` + `SecurityCenter`.
+
+### 7.1 Checksums & Binary Integrity (`Artifacts/SHA256SUMS.txt`: **15/15 OK**)
+- **`Artifacts/Vesper-NoWebKit.ipa`:** `15,681,002` B (`mode 0644`), SHA-256 `f73504c7e11c648d19384cef3c8a51334d8ace69ac47286a7c029902c3be8538` — **exact match** with `/home/deck/Загрузки/Vesper-NoWebKit.ipa`.
+- **`Payload/Vesper.app/Vesper` (`51,956,960` B, `mode 0755`):**
+  - `file`: `Mach-O 64-bit arm64 executable`, `NOUNDEFS|DYLDLINK|TWOLEVEL|WEAK_DEFINES|BINDS_TO_WEAK|PIE|HAS_TLV_DESCRIPTORS`
+  - `LC_BUILD_VERSION`: `platform 2` (iOS), `minos 15.0`, `sdk 16.4`; `LC_RPATH`: `/usr/lib/swift`, `@executable_path/Frameworks`
+  - **`otool -L` & `llvm-readobj --needed-libs`:** ONLY Apple system frameworks + `/usr/lib/swift/libswift*.dylib` — **`0` `WebKit`, `0` `SafariServices`, `0` `JavaScriptCore`, `0` `BrowserEngineKit`, `0` `ellekit`/`substrate`/`roothide`/`libroot`**.
+  - **`llvm-nm -u`:** **`0`** forbidden symbols (`WKWebView`, `UIWebView`, `SFSafariViewController`, `JSContext`, `ASWebAuthenticationSession`, `WKWebsiteDataStore`, `WKContentRuleList`, `SSReadingList`, `BrowserEngine*`, `isPlatformVersionAtLeast`, `isOSVersionAtLeast`, `rust_eh_personality`, jailbreak libs).
+  - **Real linked symbols (`llvm-nm -g --defined-only`):** `_td_json_client_{create,destroy,send,receive}` (`5` `_td_*` defined), `_vesper_runtime_create`, `_vesper_security_evaluate_link` (`13` `_vesper_*` defined), and **`___isPlatformVersionAtLeast`** (defined via `libclang_rt.ios.a`).
+  - **`ldid -h` / `ldid -e`:** `Identifier=org.vesper.messenger`, `CodeDirectory v=20400`, SHA-256, `hashes=12587+7`, `CDHash=141b9eaedcd09d65004ae20bd4cbb8371b7306ab`, **empty `<dict/>` entitlements** (strict iOS sandbox preserved).
+
+### 7.2 Bundle, Icons, Localizations & Launch Safety
+- **`Info.plist`:** `CFBundleExecutable=Vesper`, `CFBundleIdentifier=org.vesper.messenger`, `CFBundleDisplayName=Vesper`, `0.1.0` (`1`), `MinimumOSVersion=15.0`, strict ATS (`false`/`false`/`false`), `LSApplicationQueriesSchemes=["firefoxd", "firefox"]`, `NSFaceIDUsageDescription` present, `NSPhotoLibraryAddUsageDescription` present, `VesperNoWebKit=true`, no `UIApplicationSceneManifest` (matches classic `UIWindow` in `VesperAppDelegate.swift`).
+- **Icons (`14/14` verified CRC + IHDR + RGB):** `AppIcon{60,40,29,20}x{60,40,29,20}@{2,3}x.png` + `Vesper{AMOLED,Dark,Minimal}@{2,3}x.png` — all valid 8-bit RGB (`colorType=2`).
+- **Localizations:** `Localizable.strings` (`152`/`152`, `diff = set()`) and `Vesper.strings` (`217`/`217`, `diff = set()`).
+- **Secrets check:** `0` secrets found in `App/`, `Build/linux-ios/`, and `strings` of `Vesper`. (`VesperTDClient.swift:157` sets `setLogVerbosityLevel = 1` and stores credentials strictly in Keychain `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.)
+- **Launch safety (`App/main.swift`, `VesperAppDelegate.swift`, `VesperAuthViewController.swift`, `VesperTDClient.swift`):** Clean explicit `UIApplicationMain`, classic `UIWindow` setup, no Auto Layout before `viewDidLoad`, main-thread notification dispatch, graceful `FLOOD_WAIT` timer & `CIQRCodeGenerator` QR rendering.
+
+### 7.3 Phase 7 Findings
+
+| ID | Severity | Location | Finding |
+|----|----------|----------|---------|
+| **VSP-P7-01** | **Medium** | `App/TDLib/VesperTDClient.swift:36,52` vs `Info.plist` | `loadAPIId()`/`loadAPIHash()` query `VesperTelegramAPIID`/`VesperTelegramAPIHash`, while `Info.plist` stores `"VesperTelegramApiId"` (case mismatch), so `loadAPIId()` returns `0` from `Info.plist` (Auth UI still prefills `"30072531"` and saves to Keychain cleanly). |
+| **VSP-P7-02** | Low | `Scripts/check_secrets.py`, `Scripts/verify_no_webkit.py` | `check_secrets.py` timed out because `Build/tdlib-ios` (large TDLib/OpenSSL sources) is not in `SKIP_DIRS`; `verify_no_webkit.py --ipa ... --strict-binary` printed `0 source files, 0 artifacts, 0 violations` (our independent `otool -L` / `llvm-readobj` / `llvm-nm` checks directly confirmed `0` forbidden links/symbols). |
+| **VSP-P7-03** | Info | `VesperAppDelegate.swift:106-110`, `VesperTDClient.swift:186-187` | Minor hardcoded Russian alert strings (`"Предупреждение безопасности"`, `"ОК"`); `shutdown()` destroys TDLib client immediately after `close` (termination-only); `.ipa` mtimes are build-time (`2026-12-26 18:53`). |
+
+### 7.4 Unexecuted Boundaries
+- Physical **iPhone 11 Pro (iOS 18.5 / A13 Bionic)** install, launch, Swift 5.8-built binary dyld startup against iOS 18.5 `/usr/lib/swift/`, live TDLib MTProto login/QR/2FA/messaging, Face ID/Keychain, FirefoxD handoff, WebKitShield prompts, and RAM/CPU/thermal behavior have **NOT** been executed yet.

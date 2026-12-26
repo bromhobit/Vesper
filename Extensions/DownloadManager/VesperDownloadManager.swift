@@ -331,10 +331,11 @@ public final class VesperDownloadManager {
         lock.lock(); defer { lock.unlock() }
         guard var rec = records[itemID] else { return }
         let nextAttempt = rec.retryAttempt + 1
-        let backoff = ffi?.evalBackoff(floodWaitSeconds: floodWaitSeconds,
-                                       attempt: nextAttempt,
-                                       maxAttempts: maxRetryAttempts)
-            ?? (nextAttempt <= maxRetryAttempts, UInt64(max(1, floodWaitSeconds)) * 1000)
+        let backoff: (shouldRetry: Bool, waitMs: UInt64) = ffi?.evalBackoff(
+            floodWaitSeconds: floodWaitSeconds,
+            attempt: nextAttempt,
+            maxAttempts: maxRetryAttempts
+        ) ?? (shouldRetry: nextAttempt <= maxRetryAttempts, waitMs: UInt64(max(1, floodWaitSeconds)) * 1000)
 
         rec.retryAttempt = nextAttempt
         rec.lastError = errorDescription

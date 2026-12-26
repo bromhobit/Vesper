@@ -22,3 +22,8 @@ Artifacts/*.dSYM/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Local Linux cross-build caches
+Build/tdlib-ios/
+Build/linux-swift-lab/
+App/build/

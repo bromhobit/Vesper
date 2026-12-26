@@ -3,7 +3,7 @@
  * Customization: Alternate App Icon Switcher
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
- * Maps directly to Resources/AlternateIcons.plist & Assets.xcassets/*.appiconset.
+ * Maps directly to Resources/AlternateIcons.plist and Assets.xcassets icon sets.
  */
 
 import Foundation

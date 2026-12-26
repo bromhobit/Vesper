@@ -24,6 +24,8 @@ from typing import Iterable
 SKIP_DIRS = {
     ".git",
     "Telegram-iOS",
+    "tdlib-ios",
+    "linux-swift-lab",
     "target",
     "build",
     ".theos",
