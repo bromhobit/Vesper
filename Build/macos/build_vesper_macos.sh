@@ -126,8 +126,9 @@ build_rust_ios() {
   cp "${REPO_ROOT}/RustCore/vesper-ffi/include/vesper_ffi.h" "${stage_dir}/include/vesper_ffi.h"
   cp "${REPO_ROOT}/VesperCore/Integration/VesperRustBridge.swift" "${stage_dir}/Sources/VesperRustBridge.swift"
   cp "${REPO_ROOT}/VesperCore/Integration/VesperSettingsScreen.swift" "${stage_dir}/Sources/VesperSettingsScreen.swift"
+  cp "${REPO_ROOT}/VesperCore/Integration/VesperMediaCacheScreen.swift" "${stage_dir}/Sources/VesperMediaCacheScreen.swift"
   cp "${REPO_ROOT}/Build/macos/vesper_rustcore.BUILD" "${stage_dir}/BUILD"
-  echo "  Staged VesperRustCore (13 Rust crates + vesper_ffi.h + VesperRustBridge + VesperSettingsScreen)."
+  echo "  Staged VesperRustCore (13 Rust crates + vesper_ffi.h + VesperRustBridge + VesperSettingsScreen + VesperMediaCacheScreen)."
 }
 
 check_upstream_and_patches() {

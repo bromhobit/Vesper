@@ -188,7 +188,7 @@ public final class VesperSettingsScreen: ViewController {
         }
         self.isRunningBenchmark = true
         self.lastBenchmarkSummary = self.isRu ? "Выполняется…" : "Running…"
-        self.tableView.reloadSections(IndexSet(integer: 0), with: .none)
+        self.tableView.reloadSections(IndexSet(integer: Section.rustCore.rawValue), with: .none)
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let json = VesperRustBridge.runLiveBenchmarkJSON()
@@ -199,7 +199,7 @@ public final class VesperSettingsScreen: ViewController {
                 }
                 strongSelf.isRunningBenchmark = false
                 strongSelf.lastBenchmarkSummary = formatted
-                strongSelf.tableView.reloadSections(IndexSet(integer: 0), with: .automatic)
+                strongSelf.tableView.reloadSections(IndexSet(integer: Section.rustCore.rawValue), with: .automatic)
             }
         }
     }
@@ -256,7 +256,7 @@ public final class VesperSettingsScreen: ViewController {
             )
             let summary = "\(eval.decision.localizedLabel) | \(eval.normalizedDomain.isEmpty ? "-" : eval.normalizedDomain) | \(eval.reason)"
             strongSelf.lastURLCheckSummary = summary
-            strongSelf.tableView.reloadSections(IndexSet(integer: 3), with: .automatic)
+            strongSelf.tableView.reloadSections(IndexSet(integer: Section.linkProtection.rawValue), with: .automatic)
 
             let resultAlert = UIAlertController(
                 title: eval.decision.localizedLabel,
@@ -278,7 +278,7 @@ public final class VesperSettingsScreen: ViewController {
         for mode in VesperPerfModeOption.allCases {
             sheet.addAction(UIAlertAction(title: mode.localizedTitle, style: .default) { [weak self] _ in
                 VesperRustBridge.setActivePerfMode(mode)
-                self?.tableView.reloadSections(IndexSet(integer: 2), with: .automatic)
+                self?.tableView.reloadSections(IndexSet(integer: Section.performance.rawValue), with: .automatic)
             })
         }
         sheet.addAction(UIAlertAction(title: self.isRu ? "Отмена" : "Cancel", style: .cancel))
@@ -298,7 +298,7 @@ public final class VesperSettingsScreen: ViewController {
         for level in VesperStrictnessLevel.allCases {
             sheet.addAction(UIAlertAction(title: level.localizedTitle, style: .default) { [weak self] _ in
                 VesperRustBridge.setActiveStrictness(level)
-                self?.tableView.reloadSections(IndexSet(integer: 3), with: .automatic)
+                self?.tableView.reloadSections(IndexSet(integer: Section.linkProtection.rawValue), with: .automatic)
             })
         }
         sheet.addAction(UIAlertAction(title: self.isRu ? "Отмена" : "Cancel", style: .cancel))
@@ -343,11 +343,12 @@ public final class VesperSettingsScreen: ViewController {
 extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
     private enum Section: Int, CaseIterable {
         case rustCore = 0
-        case noWebKit = 1
-        case performance = 2
-        case linkProtection = 3
-        case firefoxD = 4
-        case powerFeatures = 5
+        case mediaCache = 1
+        case noWebKit = 2
+        case performance = 3
+        case linkProtection = 4
+        case firefoxD = 5
+        case powerFeatures = 6
     }
 
     public func numberOfSections(in tableView: UITableView) -> Int {
@@ -360,6 +361,7 @@ extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
         }
         switch sec {
         case .rustCore: return 4
+        case .mediaCache: return 1
         case .noWebKit: return 1
         case .performance: return 2
         case .linkProtection: return 2
@@ -374,6 +376,7 @@ extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
         }
         switch sec {
         case .rustCore: return self.isRu ? "RustCore и бенчмарк A13" : "RustCore & A13 Benchmark"
+        case .mediaCache: return self.isRu ? "Локальный кеш медиа" : "Local Media Cache"
         case .noWebKit: return self.isRu ? "Проверка No-WebKit (Live dyld)" : "Runtime No-WebKit Audit"
         case .performance: return self.isRu ? "Производительность" : "Performance"
         case .linkProtection: return self.isRu ? "Защита ссылок (WebKitShield)" : "Link Protection (WebKitShield)"
@@ -424,6 +427,14 @@ extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
                 cell.detailTextLabel?.text = self.lastBenchmarkSummary ?? (self.isRu ? "URL + поиск + SHA-256 + миниатюра" : "URL + search + SHA-256 + thumbnail")
                 cell.selectionStyle = .default
             }
+
+        case .mediaCache:
+            cell.textLabel?.text = self.isRu ? "Просмотр фото и видео в кеше" : "Browse Cached Photos & Videos"
+            cell.detailTextLabel?.text = self.isRu
+                ? "Галерея Postbox • RustCore vesper-media • Экспорт и удаление"
+                : "Postbox gallery • RustCore vesper-media • Share & Delete"
+            cell.accessoryType = .disclosureIndicator
+            cell.selectionStyle = .default
 
         case .noWebKit:
             let hits = Self.loadedBlockedFrameworks()
@@ -525,6 +536,8 @@ extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
         switch sec {
         case .rustCore where indexPath.row == 3:
             self.runRustBenchmark()
+        case .mediaCache where indexPath.row == 0:
+            self.push(VesperMediaCacheScreen(context: self.context))
         case .performance where indexPath.row == 0:
             self.presentPerfModePicker()
         case .linkProtection where indexPath.row == 0:

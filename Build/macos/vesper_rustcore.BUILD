@@ -178,6 +178,7 @@ swift_library(
     srcs = [
         "Sources/VesperRustBridge.swift",
         "Sources/VesperSettingsScreen.swift",
+        "Sources/VesperMediaCacheScreen.swift",
     ],
     copts = [
         "-warnings-as-errors",
