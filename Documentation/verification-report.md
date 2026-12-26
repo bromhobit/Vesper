@@ -78,3 +78,37 @@ All **36** `_vesper_*` C ABI symbols declared in `vesper_ffi.h` are verified pre
 ## 5. Unexecuted Boundaries (Do Not Assume Passed)
 - **macOS / Xcode `27.1` / Bazel `9.2.0` (`BLOCKED` on Linux):** Swift compilation of `VesperCore/`, `SwiftBridge/`, `Extensions/`, upstream submodule hydration, `Vesper-{Development,NoWebKit,Release}.ipa` builds, and `otool -L` verification of the final `.ipa` Mach-O binary.
 - **Physical iPhone 11 Pro (A13 Bionic, `NOT TESTED`):** App installation/cold launch, live MTProto login/messaging, on-device `FirefoxD` handoff, `WebKitShield` confirmation/copy-only prompt, Face ID/Keychain/auto-lock, and memory/CPU/thermal/battery measurements.
+
+---
+
+## 6. Phase 5 Pre-Publish Independent Audit
+
+**Date:** 2026-12-26 (post `#192`–`#194`)  
+**Verdict: PASS — READY FOR OWNER PUBLISH CONFIRMATION (0 Blockers, 0 Critical/High/Medium)**
+
+### 6.1 Upstream Patches (`Upstream/patches/0001..0003`)
+- `Telegram-iOS/` clean at pinned commit `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` (`0` dirty lines, `0` leftover worktrees).
+- **Individual `git apply --check`:** **3/3 OK** (`0001`, `0002`, `0003`).
+- **Sequential real `git apply` test (`0001 → 0002 → 0003` in temporary detached worktree, incl. overlapping `Telegram/BUILD` and `PeerInfoScreen.swift`):** **3/3 OK** (`SEQUENTIAL_APPLY_ALL_3=OK`).
+- **`0002-vesper-no-webkit.patch`:** touches **`55` files** (`854` added lines), includes real `submodules/Display/Source/VesperNoWebKitHandoff.swift` (RU/EN native disabled notice, RFC 3986 `firefoxd://` / `firefox://` handoff, `UIPasteboard` Copy Link fallback, **0** `SFSafariViewController` / auto-Safari fallback). `Scripts/verify_no_webkit.py`: **`PASS`** (`59` source files, `0` violations, `unguarded adds: 0`).
+
+### 6.2 macOS CI Workflow & Build Script
+- **`.github/workflows/vesper-macos-ci.yml`:** Valid YAML (`PyYAML`), pins exact upstream commit `4334a025cfdfcbf10ed5d98d5f07914797e7c19f`, **ALL macOS jobs (`macos-preflight`, `vesper-baseline`, `vesper-nowebkit`) gated strictly on `github.event_name == 'workflow_dispatch'`** (default `build_target: preflight-only`; ZERO automatic paid macOS triggers on push/PR).
+- **Secrets handling:** Reads `TELEGRAM_API_HASH` exclusively from `${{ secrets.TELEGRAM_API_HASH }}`; `build_vesper_macos.sh` writes ephemeral `chmod 600` temp JSON removed via `trap cleanup EXIT INT TERM`.
+- **Direct + transitive Mach-O WebKit gate:** Unzips `.ipa` and executes `otool -L` + `nm -u` across every Mach-O binary (`Build/macos/build_vesper_macos.sh:239-274`).
+- **Script checks:** `bash -n` **OK**; `build_vesper_macos.sh nowebkit --dry-run` **OK** (matches CI invocation lines `207` and `283`).
+
+### 6.3 Stage 2 `RustCore/` & Checksums
+- `cargo test --workspace --offline`: **`22/22 PASS`**, `0` failed, `0` ignored.
+- `Artifacts/libs/libvesper_ffi.a`: **`818,776` B**, `arm64`, **`36` `_vesper_*` defined symbols**, **`0` `U _rust_eh_personality`** (SHA-256 matches `RustCore/target/aarch64-apple-ios/release/libvesper_ffi.a`: `2fd1c6121645b806ec3d26d1fd02fe9a14ad074f5d35d8bd31ce1e32b6ffbf2c`).
+- `(cd Artifacts && sha256sum -c SHA256SUMS.txt)`: **`14/14 OK`**.
+
+### 6.4 Local Git Repository Hygiene
+- `git remote -v`: **EMPTY** (NOT pushed to GitHub).
+- Commit: `fabef2a` (`main`), `215` tracked files (`21,107` insertions).
+- **Forbidden tracked paths (`Telegram-iOS/`, `*/target/`, `Secrets.local.xcconfig`, `*.ipa`, `*.deb`):** **`0` matches (PASS)**.
+- **Secrets scan (`Scripts/check_secrets.py` + `git grep`):** **`0` findings** across `127` scanned files and all `215` tracked files.
+
+### 6.5 Remaining Unexecuted Boundaries
+- macOS/Xcode/Bazel Swift compilation & final `.ipa` Mach-O `otool -L` verification (`BLOCKED` until owner approves private GitHub repo push + `workflow_dispatch`).
+- Physical iPhone 11 Pro (A13 Bionic) runtime/MTProto/FirefoxD/Face ID/thermal/battery testing (`NOT TESTED`).
