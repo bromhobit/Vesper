@@ -1,0 +1,171 @@
+diff --git a/submodules/ChatListUI/Sources/ChatListControllerNode.swift b/submodules/ChatListUI/Sources/ChatListControllerNode.swift
+index 12600a57..5c5e8e20 100644
+--- a/submodules/ChatListUI/Sources/ChatListControllerNode.swift
++++ b/submodules/ChatListUI/Sources/ChatListControllerNode.swift
+@@ -2749,6 +2749,9 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
+ }
+ 
+ public func shouldDisplayStoriesInChatListHeader(storySubscriptions: EngineStorySubscriptions, isHidden: Bool) -> Bool {
++    if UserDefaults.standard.bool(forKey: "vesper.pref.hideStories") {
++        return false
++    }
+     if !storySubscriptions.items.isEmpty {
+         return true
+     }
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift
+index 7dcf0dc0..19a93c09 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift
+@@ -17,6 +17,7 @@ import AvatarNode
+ import PeerNameColorItem
+ import BoostLevelIconComponent
+ import PeerInfoData
++import UndoUI
+ 
+ private let enabledPublicBioEntities: EnabledEntityTypes = [.allUrl, .mention, .hashtag]
+ private let enabledPrivateBioEntities: EnabledEntityTypes = [.internalUrl, .mention, .hashtag]
+@@ -975,6 +976,54 @@ func infoItems(
+         }
+     }
+     
++    if let peer = data.peer,
++       UserDefaults.standard.object(forKey: "vesper.pref.showPeerId") as? Bool ?? true {
++        let rawId = peer.id.id._internalGetInt64Value()
++        let displayId: String
++        if peer.id.namespace == Namespaces.Peer.CloudChannel {
++            displayId = "-100\(rawId)"
++        } else if peer.id.namespace == Namespaces.Peer.CloudGroup {
++            displayId = "-\(rawId)"
++        } else {
++            displayId = "\(rawId)"
++        }
++        items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(
++            id: 99500,
++            label: "ID",
++            text: displayId,
++            textColor: .primary,
++            action: { _, _ in
++                UIPasteboard.general.string = displayId
++                interaction.getController()?.present(
++                    UndoOverlayController(
++                        presentationData: presentationData,
++                        content: .copy(text: presentationData.strings.Conversation_TextCopied),
++                        elevatedLayout: false,
++                        animateInAsReplacement: false,
++                        action: { _ in return false }
++                    ),
++                    in: .current
++                )
++            },
++            longTapAction: { _ in
++                UIPasteboard.general.string = displayId
++                interaction.getController()?.present(
++                    UndoOverlayController(
++                        presentationData: presentationData,
++                        content: .copy(text: presentationData.strings.Conversation_TextCopied),
++                        elevatedLayout: false,
++                        animateInAsReplacement: false,
++                        action: { _ in return false }
++                    ),
++                    in: .current
++                )
++            },
++            requestLayout: { animated in
++                interaction.requestLayout(animated)
++            }
++        ))
++    }
++    
+     var result: [(AnyHashable, [PeerInfoScreenItem])] = []
+     for section in InfoSection.allCases {
+         if let sectionItems = items[section], !sectionItems.isEmpty {
+diff --git a/submodules/TelegramUI/Sources/AppDelegate.swift b/submodules/TelegramUI/Sources/AppDelegate.swift
+index ecc5076a..07d26cb9 100644
+--- a/submodules/TelegramUI/Sources/AppDelegate.swift
++++ b/submodules/TelegramUI/Sources/AppDelegate.swift
+@@ -237,6 +237,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+     private var statusBarHost: ApplicationStatusBarHost?
+     private var dataImportSplash: LegacyDataImportSplash?
+     private var memoryUsageOverlayView: UILabel?
++    private var vesperPrivacyBlurView: UIVisualEffectView?
+     
+     private let crashReportPromptDisposable = MetaDisposable()
+     private var buildConfig: BuildConfig?
+@@ -2143,6 +2144,16 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+     }
+ 
+     func handleWillResignActive() {
++        if UserDefaults.standard.bool(forKey: "vesper.pref.hideInAppSwitcher"),
++           self.vesperPrivacyBlurView == nil,
++           let targetWindow = self.window {
++            let blurView = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
++            blurView.frame = targetWindow.bounds
++            blurView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
++            blurView.isUserInteractionEnabled = false
++            targetWindow.addSubview(blurView)
++            self.vesperPrivacyBlurView = blurView
++        }
+         self.isActiveValue = false
+         self.isActivePromise.set(false)
+         self.clearNotificationsManager?.commitNow()
+@@ -2252,6 +2263,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+     }
+ 
+     func handleDidBecomeActive() {
++        if let blurView = self.vesperPrivacyBlurView {
++            blurView.removeFromSuperview()
++            self.vesperPrivacyBlurView = nil
++        }
+         self.isInForegroundValue = true
+         self.isInForegroundPromise.set(true)
+         self.isActiveValue = true
+diff --git a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
+index 43adb0dd..88fb1462 100644
+--- a/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
++++ b/submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
+@@ -2555,6 +2555,45 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
+             }
+         }
+         
++        let showMessageId = UserDefaults.standard.bool(forKey: "vesper.pref.showMessageId")
++        let enableJumpToFirst = UserDefaults.standard.bool(forKey: "vesper.pref.jumpToFirstMessage")
++        if showMessageId || enableJumpToFirst {
++            actions.append(.separator)
++            if showMessageId {
++                let messageIdString = "\(message.id.id)"
++                actions.append(.action(ContextMenuActionItem(
++                    text: "ID: \(messageIdString)",
++                    textColor: .primary,
++                    icon: { theme in
++                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.actionSheet.primaryTextColor)
++                    },
++                    action: { _, f in
++                        UIPasteboard.general.string = messageIdString
++                        Queue.mainQueue().after(0.2, {
++                            let content: UndoOverlayContent = .copy(text: "ID \(messageIdString)")
++                            controllerInteraction.displayUndo(content)
++                        })
++                        f(.default)
++                    }
++                )))
++            }
++            if enableJumpToFirst && message.id.namespace == Namespaces.Message.Cloud {
++                let firstMessageId = EngineMessage.Id(peerId: message.id.peerId, namespace: message.id.namespace, id: 1)
++                let currentMessageId = message.id
++                actions.append(.action(ContextMenuActionItem(
++                    text: "В начало чата",
++                    textColor: .primary,
++                    icon: { theme in
++                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: theme.actionSheet.primaryTextColor)
++                    },
++                    action: { _, f in
++                        f(.dismissWithoutContent)
++                        controllerInteraction.navigateToMessage(currentMessageId, firstMessageId, NavigateToMessageParams(timestamp: nil, quote: nil))
++                    }
++                )))
++            }
++        }
++        
+         return ContextController.Items(content: .list(actions), tip: nil)
+     }
+ }

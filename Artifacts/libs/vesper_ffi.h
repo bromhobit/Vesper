@@ -255,6 +255,45 @@ char *vesper_export_messages_json(vesper_runtime_t *rt,
 int32_t vesper_diagnostics_get_snapshot(const vesper_runtime_t *rt,
                                         vesper_diagnostics_snapshot_t *out_snapshot);
 
+/* ---- Stage 3 & Stage 4 Extensions (backwards-compatible ABI v1 additions) ---- */
+
+/* Alias returning ABI version (matches vesper_ffi_abi_version). */
+uint32_t vesper_abi_version(void);
+
+/* Frees a heap-allocated UTF-8 C string returned by vesper_*_json functions. */
+void vesper_string_free(char *s);
+
+/* Returns JSON metadata describing loaded RustCore crates, ABI, and build mode.
+ * Caller must free non-NULL result with vesper_string_free(). */
+char *vesper_core_info_json(void);
+
+/* Inspects raw PNG/JPEG(EXIF)/WebP/GIF/MP4/MOV/OGG-Opus bytes without panicking
+ * and returns a JSON summary. Caller must free with vesper_string_free(). */
+char *vesper_media_inspect_json(const uint8_t *data, size_t data_len);
+
+/* Computes 64-bit perceptual difference hash (dhash64) of RGBA8888 pixels.
+ * Returns 0 on invalid/truncated input. */
+uint64_t vesper_media_dhash64(const uint8_t *rgba, uint32_t width, uint32_t height);
+
+/* Downscales RGBA8888 pixels into caller-provided out_rgba (size dst_w*dst_h*4).
+ * Returns 0 on success, <0 on invalid dims or buffer size. */
+int32_t vesper_thumbnail_rgba(const uint8_t *src_rgba,
+                              uint32_t src_w,
+                              uint32_t src_h,
+                              uint32_t dst_w,
+                              uint32_t dst_h,
+                              uint8_t *out_rgba,
+                              size_t out_len);
+
+/* Returns JSON performance/thermal budget for (mode 0..4, thermal_state 0..3).
+ * Caller must free non-NULL result with vesper_string_free(). */
+char *vesper_perf_budget_json(uint32_t mode, uint8_t thermal_state);
+
+/* Runs a live microbenchmark (URL policy + trigram search + SHA-256 dedup +
+ * RGBA thumbnail downscale) and returns measured µs/ops as JSON.
+ * Caller must free non-NULL result with vesper_string_free(). */
+char *vesper_trigram_bench_json(void);
+
 #ifdef __cplusplus
 }
 #endif

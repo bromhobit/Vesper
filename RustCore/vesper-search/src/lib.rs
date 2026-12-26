@@ -1,6 +1,9 @@
 //! Fast local inverted-index search engine supporting UTF-8 Cyrillic & Latin tokens,
 //! multi-chat filters, date-range bounds, and sender filters.
 
+pub mod trigram;
+pub use trigram::{extract_trigrams, IndexedRecord, MessageMediaType, TrigramHit, TrigramIndex, TrigramQuery};
+
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq)]

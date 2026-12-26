@@ -16,3 +16,4 @@ vesper-cache = { path = "../vesper-cache" }
 vesper-search = { path = "../vesper-search" }
 vesper-storage = { path = "../vesper-storage" }
 vesper-export = { path = "../vesper-export" }
+vesper-media = { path = "../vesper-media" }

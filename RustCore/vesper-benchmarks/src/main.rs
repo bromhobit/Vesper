@@ -143,4 +143,58 @@ fn main() {
         dt_exp.as_secs_f64() * 1000.0,
         json.len()
     );
+
+    // 7. Trigram substring search (2k docs, 500 queries)
+    let mut tg = vesper_search::TrigramIndex::new(5_000);
+    let t7 = Instant::now();
+    for i in 0..2_000usize {
+        tg.upsert(vesper_search::IndexedRecord {
+            message_id: i as u64,
+            chat_id: (i % 20) as i64,
+            sender_id: (i % 10) as i64,
+            timestamp_unix: 1_700_000_000 + i as i64,
+            media_type: vesper_search::MessageMediaType::Photo,
+            text: "Привет мир Vesper триграммный поиск без WebKit".to_string(),
+        });
+    }
+    let dt_tgi = t7.elapsed();
+    let t8 = Instant::now();
+    let mut tg_hits = 0usize;
+    for i in 0..500usize {
+        tg_hits += tg
+            .query(&vesper_search::TrigramQuery {
+                substring: "триграмм".to_string(),
+                chat_id: Some((i % 20) as i64),
+                max_hits: 20,
+                ..Default::default()
+            })
+            .len();
+    }
+    let dt_tgq = t8.elapsed();
+    println!(
+        "trigram_index_2k: {:.2} ms ({:.2} us/doc) | trigram_query_500: {:.2} ms ({:.2} us/query, hits={})",
+        dt_tgi.as_secs_f64() * 1000.0,
+        dt_tgi.as_secs_f64() * 1e6 / 2_000.0,
+        dt_tgq.as_secs_f64() * 1000.0,
+        dt_tgq.as_secs_f64() * 1e6 / 500.0,
+        tg_hits
+    );
+
+    // 8. Thumbnail RGBA downscale (512x512 -> 128x128) + dhash64
+    let mut img = vec![0u8; 512 * 512 * 4];
+    for i in 0..(512 * 512) {
+        img[i * 4] = (i & 0xFF) as u8;
+        img[i * 4 + 1] = ((i >> 3) & 0xFF) as u8;
+        img[i * 4 + 2] = ((i >> 6) & 0xFF) as u8;
+        img[i * 4 + 3] = 255;
+    }
+    let t9 = Instant::now();
+    let _thumb = vesper_media::generate_thumbnail_rgba(&img, 512, 512, 128, 128).unwrap();
+    let dhash = vesper_media::dhash64_rgba(&img, 512, 512).unwrap();
+    let dt_th = t9.elapsed();
+    println!(
+        "thumb_512_to_128_plus_dhash64: {:.2} ms (dhash={:016x})",
+        dt_th.as_secs_f64() * 1000.0,
+        dhash
+    );
 }

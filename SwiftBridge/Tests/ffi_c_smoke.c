@@ -95,6 +95,35 @@ int main(void) {
     assert(snap.total_search_queries == 1);
     assert(snap.total_exports == 1);
 
+    /* Stage 3 & 4 ABI checks */
+    assert(vesper_abi_version() == VESPER_FFI_ABI_VERSION);
+    char *info = vesper_core_info_json();
+    assert(info != NULL && strstr(info, "\"crates\":14") != NULL);
+    vesper_string_free(info);
+
+    const uint8_t png_hdr[24] = {
+        0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A,
+        0,0,0,13,'I','H','D','R',
+        0,0,0,64, 0,0,0,32
+    };
+    char *mjson = vesper_media_inspect_json(png_hdr, sizeof(png_hdr));
+    assert(mjson != NULL && strstr(mjson, "\"kind\":\"png\"") != NULL && strstr(mjson, "\"width\":64") != NULL);
+    vesper_string_free(mjson);
+
+    uint8_t src_rgba[8 * 8 * 4];
+    for (size_t i = 0; i < sizeof(src_rgba); i++) src_rgba[i] = (uint8_t)(i & 0xFFu);
+    uint8_t dst_rgba[4 * 4 * 4];
+    assert(vesper_thumbnail_rgba(src_rgba, 8, 8, 4, 4, dst_rgba, sizeof(dst_rgba)) == 0);
+    (void)vesper_media_dhash64(src_rgba, 8, 8);
+
+    char *pjson = vesper_perf_budget_json(VESPER_PERF_PERFORMANCE, 2);
+    assert(pjson != NULL && strstr(pjson, "\"effective_mode\":\"THERMAL_PROTECTION\"") != NULL);
+    vesper_string_free(pjson);
+
+    char *bjson = vesper_trigram_bench_json();
+    assert(bjson != NULL && strstr(bjson, "\"url_policy_ops\":2000") != NULL && strstr(bjson, "\"trigram_docs\":500") != NULL);
+    vesper_string_free(bjson);
+
     vesper_runtime_destroy(rt);
     printf("vesper ffi_c_smoke: OK\n");
     return 0;

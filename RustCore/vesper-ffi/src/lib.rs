@@ -863,3 +863,261 @@ pub unsafe extern "C" fn vesper_diagnostics_get_snapshot(
     }))
     .unwrap_or(-1)
 }
+
+// ---------------------------------------------------------------------------
+// Stage 3 & Stage 4 C ABI Extensions (100% backwards-compatible with ABI v1)
+// ---------------------------------------------------------------------------
+
+#[no_mangle]
+pub extern "C" fn vesper_abi_version() -> u32 {
+    VESPER_ABI_VERSION
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vesper_string_free(s: *mut c_char) {
+    vesper_ffi_string_free(s);
+}
+
+#[no_mangle]
+pub extern "C" fn vesper_core_info_json() -> *mut c_char {
+    catch_unwind(|| {
+        let json = format!(
+            "{{\"abi_version\":{},\"version\":\"{}\",\"crates\":14,\"risk_domains\":{},\"no_webkit\":true,\"custom_crypto\":false,\"modules\":[\"vesper-core\",\"vesper-security\",\"vesper-cache\",\"vesper-search\",\"vesper-storage\",\"vesper-downloads\",\"vesper-media\",\"vesper-filters\",\"vesper-export\",\"vesper-indexer\",\"vesper-network\",\"vesper-diagnostics\",\"vesper-ffi\",\"vesper-benchmarks\"]}}",
+            VESPER_ABI_VERSION,
+            vesper_core::VESPER_VERSION_STRING,
+            PRELIMINARY_RISK_DOMAINS.len()
+        );
+        to_owned_c(&json)
+    })
+    .unwrap_or(ptr::null_mut())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vesper_media_inspect_json(
+    data: *const u8,
+    data_len: usize,
+) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: caller guarantees `data` is readable for `data_len` bytes when non-NULL.
+        let bytes = if data.is_null() || data_len == 0 {
+            &[]
+        } else {
+            slice::from_raw_parts(data, data_len)
+        };
+        let meta = vesper_media::inspect_media(bytes);
+        let json = format!(
+            "{{\"kind\":\"{}\",\"brand\":\"{}\",\"width\":{},\"height\":{},\"exif_orientation\":{},\"duration_ms\":{},\"animated\":{},\"has_opus_header\":{}}}",
+            meta.kind.as_str(),
+            meta.brand,
+            meta.width,
+            meta.height,
+            meta.exif_orientation,
+            meta.duration_ms,
+            meta.animated,
+            meta.has_opus_header
+        );
+        to_owned_c(&json)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vesper_media_dhash64(
+    rgba: *const u8,
+    width: u32,
+    height: u32,
+) -> u64 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if rgba.is_null() || width == 0 || height == 0 {
+            return 0;
+        }
+        let Some(len) = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|px| px.checked_mul(4))
+        else {
+            return 0;
+        };
+        // SAFETY: caller guarantees `rgba` is readable for `width * height * 4` bytes.
+        let bytes = slice::from_raw_parts(rgba, len);
+        vesper_media::dhash64_rgba(bytes, width, height).unwrap_or(0)
+    }))
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vesper_thumbnail_rgba(
+    src_rgba: *const u8,
+    src_w: u32,
+    src_h: u32,
+    dst_w: u32,
+    dst_h: u32,
+    out_rgba: *mut u8,
+    out_len: usize,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if src_rgba.is_null() || out_rgba.is_null() || src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0 {
+            return -1;
+        }
+        let Some(src_len) = (src_w as usize)
+            .checked_mul(src_h as usize)
+            .and_then(|px| px.checked_mul(4))
+        else {
+            return -2;
+        };
+        let Some(expected_out) = (dst_w as usize)
+            .checked_mul(dst_h as usize)
+            .and_then(|px| px.checked_mul(4))
+        else {
+            return -2;
+        };
+        if out_len < expected_out {
+            return -3;
+        }
+        // SAFETY: bounds checked above; caller provides non-overlapping readable src & writable dst.
+        let src = slice::from_raw_parts(src_rgba, src_len);
+        let Some(thumb) = vesper_media::generate_thumbnail_rgba(src, src_w, src_h, dst_w, dst_h) else {
+            return -4;
+        };
+        ptr::copy_nonoverlapping(thumb.as_ptr(), out_rgba, expected_out);
+        0
+    }))
+    .unwrap_or(-99)
+}
+
+#[no_mangle]
+pub extern "C" fn vesper_perf_budget_json(mode: u32, thermal_state: u8) -> *mut c_char {
+    catch_unwind(|| {
+        let req_mode = PerfMode::from_u32(mode).unwrap_or(PerfMode::Balanced);
+        let prof = resolve_perf_profile(req_mode, thermal_state, false);
+        let media = vesper_media::policy_for_mode(prof.mode);
+        let json = format!(
+            "{{\"requested_mode\":\"{}\",\"effective_mode\":\"{}\",\"thermal_state\":{},\"max_concurrent_downloads\":{},\"max_prefetch_items\":{},\"cache_budget_mb\":{},\"max_fps\":{},\"sqlite_batch_size\":{},\"max_thumbnail_px\":{},\"max_video_height\":{},\"max_audio_bitrate_kbps\":{},\"enable_animations\":{},\"enable_blur_effects\":{},\"enable_autoplay_video\":{},\"enable_background_indexing\":{}}}",
+            req_mode.as_str(),
+            prof.mode.as_str(),
+            thermal_state,
+            prof.max_concurrent_downloads,
+            prof.max_prefetch_items,
+            prof.cache_budget_mb,
+            prof.max_fps,
+            prof.sqlite_batch_size,
+            media.max_thumbnail_px,
+            media.max_video_height,
+            media.max_audio_bitrate_kbps,
+            prof.enable_animations,
+            prof.enable_blur_effects,
+            prof.enable_autoplay_video,
+            prof.enable_background_indexing
+        );
+        to_owned_c(&json)
+    })
+    .unwrap_or(ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn vesper_trigram_bench_json() -> *mut c_char {
+    catch_unwind(|| {
+        use std::time::Instant;
+
+        // 1. URL policy microbench (2,000 ops)
+        let pol = SecurityPolicy::new();
+        let urls = [
+            "https://example.org/docs",
+            "https://sub.iosusclient.icu/x",
+            "https://xn--pple-43d.com/",
+            "https://user:pass@bank.example/",
+        ];
+        let url_ops = 2_000usize;
+        let t0 = Instant::now();
+        let mut denied = 0usize;
+        for i in 0..url_ops {
+            if pol.evaluate_link(urls[i & 3], true, true, true, 0).decision == Decision::Deny {
+                denied += 1;
+            }
+        }
+        let url_us = t0.elapsed().as_secs_f64() * 1e6;
+
+        // 2. Trigram substring search microbench (500 docs indexed + 100 queries)
+        let mut tg = vesper_search::TrigramIndex::new(1_024);
+        let doc_count = 500usize;
+        let t1 = Instant::now();
+        for i in 0..doc_count {
+            tg.upsert(vesper_search::IndexedRecord {
+                message_id: i as u64,
+                chat_id: (i % 10) as i64,
+                sender_id: (i % 7) as i64,
+                timestamp_unix: 1_700_000_000 + i as i64,
+                media_type: if i % 3 == 0 {
+                    vesper_search::MessageMediaType::Photo
+                } else {
+                    vesper_search::MessageMediaType::None
+                },
+                text: "Привет мир Vesper быстрый триграммный поиск без WebKit".to_string(),
+            });
+        }
+        let tg_index_us = t1.elapsed().as_secs_f64() * 1e6;
+
+        let tg_queries = 100usize;
+        let t2 = Instant::now();
+        let mut tg_hits = 0usize;
+        for i in 0..tg_queries {
+            let q = vesper_search::TrigramQuery {
+                substring: "триграмм".to_string(),
+                chat_id: Some((i % 10) as i64),
+                sender_id: None,
+                date_from: None,
+                date_to: None,
+                media_type: None,
+                max_hits: 20,
+            };
+            tg_hits += tg.query(&q).len();
+        }
+        let tg_query_us = t2.elapsed().as_secs_f64() * 1e6;
+
+        // 3. SHA-256 content-addressed dedup microbench (64 x 4 KiB)
+        let chunk = vec![0x5Au8; 4096];
+        let sha_ops = 64usize;
+        let t3 = Instant::now();
+        let mut last_hash = 0u8;
+        for _ in 0..sha_ops {
+            last_hash ^= vesper_core::sha256(&chunk)[0];
+        }
+        let sha_us = t3.elapsed().as_secs_f64() * 1e6;
+
+        // 4. RGBA thumbnail downscale + dhash64 (128x128 -> 32x32)
+        let src_w = 128u32;
+        let src_h = 128u32;
+        let mut img = vec![0u8; (src_w * src_h * 4) as usize];
+        for i in 0..(src_w * src_h) as usize {
+            img[i * 4] = (i & 0xFF) as u8;
+            img[i * 4 + 1] = ((i >> 2) & 0xFF) as u8;
+            img[i * 4 + 2] = ((i >> 4) & 0xFF) as u8;
+            img[i * 4 + 3] = 255;
+        }
+        let t4 = Instant::now();
+        let _thumb = vesper_media::generate_thumbnail_rgba(&img, src_w, src_h, 32, 32);
+        let dhash = vesper_media::dhash64_rgba(&img, src_w, src_h).unwrap_or(0);
+        let thumb_us = t4.elapsed().as_secs_f64() * 1e6;
+
+        let json = format!(
+            "{{\"url_policy_ops\":{},\"url_policy_total_us\":{:.1},\"url_policy_us_per_op\":{:.3},\"url_denied\":{},\"trigram_docs\":{},\"trigram_index_us\":{:.1},\"trigram_queries\":{},\"trigram_query_total_us\":{:.1},\"trigram_query_us_per_op\":{:.2},\"trigram_hits\":{},\"sha256_ops_4kib\":{},\"sha256_total_us\":{:.1},\"sha256_us_per_op\":{:.2},\"sha256_check\":{},\"thumb_128_to_32_plus_dhash_us\":{:.1},\"dhash64\":\"{:016x}\"}}",
+            url_ops,
+            url_us,
+            url_us / url_ops as f64,
+            denied,
+            doc_count,
+            tg_index_us,
+            tg_queries,
+            tg_query_us,
+            tg_query_us / tg_queries as f64,
+            tg_hits,
+            sha_ops,
+            sha_us,
+            sha_us / sha_ops as f64,
+            last_hash,
+            thumb_us,
+            dhash
+        );
+        to_owned_c(&json)
+    })
+    .unwrap_or(ptr::null_mut())
+}

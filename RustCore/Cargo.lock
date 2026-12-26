@@ -9,6 +9,7 @@ dependencies = [
  "vesper-cache",
  "vesper-core",
  "vesper-export",
+ "vesper-media",
  "vesper-search",
  "vesper-security",
  "vesper-storage",

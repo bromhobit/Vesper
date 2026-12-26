@@ -15,6 +15,30 @@ index 50927814..1f293d16 100644
  config_setting(
      name = "projectIncludeReleaseSetting",
      flag_values = {
+diff --git a/submodules/TelegramUI/BUILD b/submodules/TelegramUI/BUILD
+index ed6f4402..34817764 100644
+--- a/submodules/TelegramUI/BUILD
++++ b/submodules/TelegramUI/BUILD
+@@ -626,6 +626,7 @@ swift_library(
+         "//submodules/WalletContext",
+         "//submodules/PasscodeCore",
+         "//submodules/MTProtoRustEngine:MTProtoRustEngine",
++        "//submodules/VesperRustCore:VesperRustCore",
+     ],
+     visibility = [
+         "//visibility:public",
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD
+index 422acfb1..fb17dc2a 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD
+@@ -191,6 +191,7 @@ swift_library(
+         "//submodules/TelegramUI/Components/AlertComponent/AlertTransferHeaderComponent",
+         "//submodules/TelegramUI/Components/HorizontalTabsComponent",
+         "//submodules/TelegramUI/Components/PeerInfo/AccountPeerContextItem",
++        "//submodules/VesperRustCore:VesperRustCore",
+     ],
+     visibility = [
+         "//visibility:public",
 diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
 index 939eafa5..d5769e4f 100644
 --- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
@@ -28,16 +52,23 @@ index 939eafa5..d5769e4f 100644
      case profile
      case premiumManagement
 diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
-index fc2a50f5..fe4b6025 100644
+index fc2a50f5..79065cd4 100644
 --- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
 +++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
-@@ -284,6 +284,9 @@ extension PeerInfoScreenNode {
+@@ -18,6 +18,7 @@ import PasswordSetupUI
+ import InstantPageCache
+ import WalletContext
+ import UndoUI
++import VesperRustCore
+ 
+ extension PeerInfoScreenNode {
+     func openSettings(section: PeerInfoSettingsSection) {
+@@ -284,6 +285,8 @@ extension PeerInfoScreenNode {
              self.interaction.editingOpenNameColorSetup()
          case .powerSaving:
              push(energySavingSettingsScreen(context: self.context))
 +        case .vesperSettings:
-+            // Vesper: macOS/Xcode integration wires VesperSettingsController (19 sections) here.
-+            break
++            push(VesperSettingsScreen(context: self.context))
          case .businessSetup:
              guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                  return
@@ -57,3 +88,71 @@ index db6637da..0448cba1 100644
      
      let languageName = presentationData.strings.primaryComponent.localizedName
      items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 4, label: .text(languageName.isEmpty ? presentationData.strings.Localization_LanguageName : languageName), text: presentationData.strings.Settings_AppLanguage, icon: PresentationResourcesSettings.language, action: {
+diff --git a/submodules/TelegramUI/Sources/TextLinkHandling.swift b/submodules/TelegramUI/Sources/TextLinkHandling.swift
+index 8a3f1c92..fd6f1484 100644
+--- a/submodules/TelegramUI/Sources/TextLinkHandling.swift
++++ b/submodules/TelegramUI/Sources/TextLinkHandling.swift
+@@ -17,6 +17,7 @@ import UrlWhitelist
+ import UndoUI
+ import ContextUI
+ import BrowserUI
++import VesperRustCore
+ 
+ func handleTextLinkActionImpl(context: AccountContext, peerId: EnginePeer.Id?, navigateDisposable: MetaDisposable, controller: ViewController, action: TextLinkItemActionType, itemLink: TextLinkItem, sourceView: UIView?, sourceRect: CGRect?) {
+     let presentationData = context.sharedContext.currentPresentationData.with({ $0 })
+@@ -79,8 +80,53 @@ func handleTextLinkActionImpl(context: AccountContext, peerId: EnginePeer.Id?, n
+             if let controller = controller {
+                 switch result {
+                     case let .externalUrl(url):
+-                        context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: url, forceExternal: false, presentationData: presentationData, navigationController: controller.navigationController as? NavigationController, dismissInput: {
+-                        })
++                        let ffAvailable = VesperRustBridge.isFirefoxDInstalled()
++                        let eval = VesperRustBridge.evaluateURL(
++                            url,
++                            userGesture: true,
++                            noWebKitMode: true,
++                            firefoxDAvailable: ffAvailable,
++                            redirectDepth: 0
++                        )
++                        let openFirefoxDOrCopy: () -> Void = {
++                            if VesperRustBridge.openLinksInFirefoxD,
++                               let handoff = VesperRustBridge.preferredFirefoxDHandoffURL(for: url) {
++                                UIApplication.shared.open(handoff, options: [:], completionHandler: nil)
++                            } else {
++                                UIPasteboard.general.string = url
++                                controller.present(UndoOverlayController(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, action: { _ in return false }), in: .current)
++                            }
++                        }
++                        switch eval.decision {
++                            case .deny:
++                                let isRu = VesperRustBridge.prefersRussian
++                                let alertTitle = isRu ? "Ссылка заблокирована (RustCore)" : "Link Blocked (RustCore)"
++                                let alertText = eval.normalizedDomain.isEmpty ? eval.reason : "\(eval.normalizedDomain)\n\(eval.reason)"
++                                controller.present(textAlertController(context: context, updatedPresentationData: nil, title: alertTitle, text: alertText, actions: [
++                                    TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
++                                ]), in: .window(.root))
++                            case .copyOnly:
++                                UIPasteboard.general.string = url
++                                controller.present(UndoOverlayController(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, action: { _ in return false }), in: .current)
++                            case .requireConfirmation:
++                                let isRu = VesperRustBridge.prefersRussian
++                                let alertTitle = isRu ? "Переход по ссылке" : "Open External Link"
++                                let hostLabel = eval.normalizedDomain.isEmpty ? url : eval.normalizedDomain
++                                let actionTitle = (ffAvailable && VesperRustBridge.openLinksInFirefoxD)
++                                    ? (isRu ? "Открыть в FirefoxD" : "Open in FirefoxD")
++                                    : (isRu ? "Скопировать" : "Copy Link")
++                                controller.present(textAlertController(context: context, updatedPresentationData: nil, title: alertTitle, text: "\(hostLabel)\n\(eval.reason)", actions: [
++                                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
++                                    TextAlertAction(type: .defaultAction, title: actionTitle, action: {
++                                        openFirefoxDOrCopy()
++                                    })
++                                ]), in: .window(.root))
++                            case .openExternal:
++                                openFirefoxDOrCopy()
++                            case .allow:
++                                context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: url, forceExternal: false, presentationData: presentationData, navigationController: controller.navigationController as? NavigationController, dismissInput: {
++                                })
++                        }
+                     case let .peer(peer, navigation):
+                         openResolvedPeerImpl(peer.flatMap(EnginePeer.init), navigation)
+                     case let .botStart(peer, payload):

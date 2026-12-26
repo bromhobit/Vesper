@@ -6,7 +6,9 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+pub mod scheduler;
 pub mod sha256;
+pub use scheduler::{ScheduledTask, SchedulerStats, TaskScheduler};
 pub use sha256::{sha256, sha256_hex};
 
 /// ABI version matching `RustCore/vesper-ffi/include/vesper_ffi.h`.

@@ -111,21 +111,23 @@ check_no_webkit_sources() {
 }
 
 build_rust_ios() {
-  echo "[3/7] Building RustCore (vesper-ffi) for aarch64-apple-ios (-Z build-std=std,panic_abort)..."
+  echo "[3/7] Staging VesperRustCore into Telegram-iOS/submodules/VesperRustCore (compiled by Bazel @rules_rust — shared std, zero -Clto)..."
+  local stage_dir="${TELEGRAM_DIR}/submodules/VesperRustCore"
   if [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "  DRY-RUN: cargo rustc --manifest-path ${REPO_ROOT}/RustCore/Cargo.toml -p vesper-ffi --release -Z build-std=std,panic_abort --target aarch64-apple-ios --crate-type staticlib"
+    echo "  DRY-RUN: stage RustCore/vesper-*, vesper_ffi.h, VesperCore/Integration/*.swift, and Build/macos/vesper_rustcore.BUILD -> ${stage_dir}"
     return 0
   fi
-  cargo rustc \
-    --manifest-path "${REPO_ROOT}/RustCore/Cargo.toml" \
-    -p vesper-ffi \
-    --release \
-    -Z build-std=std,panic_abort \
-    --target aarch64-apple-ios \
-    --crate-type staticlib
-  mkdir -p "${REPO_ROOT}/Artifacts/libs"
-  cp "${REPO_ROOT}/RustCore/target/aarch64-apple-ios/release/libvesper_ffi.a" \
-     "${REPO_ROOT}/Artifacts/libs/libvesper_ffi.a"
+  rm -rf "${stage_dir}"
+  mkdir -p "${stage_dir}/crates" "${stage_dir}/include" "${stage_dir}/Sources"
+  for crate in core security cache search storage downloads media filters export indexer network diagnostics ffi; do
+    mkdir -p "${stage_dir}/crates/vesper-${crate}"
+    cp -R "${REPO_ROOT}/RustCore/vesper-${crate}/src" "${stage_dir}/crates/vesper-${crate}/src"
+  done
+  cp "${REPO_ROOT}/RustCore/vesper-ffi/include/vesper_ffi.h" "${stage_dir}/include/vesper_ffi.h"
+  cp "${REPO_ROOT}/VesperCore/Integration/VesperRustBridge.swift" "${stage_dir}/Sources/VesperRustBridge.swift"
+  cp "${REPO_ROOT}/VesperCore/Integration/VesperSettingsScreen.swift" "${stage_dir}/Sources/VesperSettingsScreen.swift"
+  cp "${REPO_ROOT}/Build/macos/vesper_rustcore.BUILD" "${stage_dir}/BUILD"
+  echo "  Staged VesperRustCore (13 Rust crates + vesper_ffi.h + VesperRustBridge + VesperSettingsScreen)."
 }
 
 check_upstream_and_patches() {

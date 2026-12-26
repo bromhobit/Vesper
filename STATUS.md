@@ -6,9 +6,17 @@
 
 ## Executive Summary
 
-**No `.ipa` has been fabricated on Linux.** Full Swift + Bazel (`9.2.0`) compilation of upstream `Telegram-iOS` into `Vesper-Development.ipa`, `Vesper-NoWebKit.ipa`, or `Vesper-Release.ipa` **requires macOS + Xcode (`27.1`) + Bazel**.
+**FULL OFFICIAL `Telegram-iOS 13.5` (`Vesper-NoWebKit.ipa`, 82 MiB) BUILT & VERIFIED GREEN ON `macos-26-arm64`!**
 
-Everything that can genuinely be built, cross-compiled, linked, benchmarked, and audited on Linux `x86_64` has been implemented and verified with **0 compiler warnings, 0 secret leaks, and 0 WebKit violations**.
+- **GitHub Actions Run:** `52006224624` (commit `1b8adfd`, Xcode `26.6`, Apple Swift `6.3.3`, iOS `26.5` SDK, Bazel `9.4.0`, `14,727/14,727` actions — **ALL GREEN**).
+- **Strict Mach-O Binary Gate (CI `otool -L` + `dyld_info -imports` AND independent Linux `otool -L` + `llvm-nm -u`):**
+  - **7 / 7 Mach-O binaries PASS (`TOTAL_FORBIDDEN_MACH_O_VIOLATIONS=0`)**:
+    - `Telegram` (`153 KiB`), `TelegramUIFramework` (`119,892 KiB`), `TelegramCoreFramework` (`17,622 KiB`), `WidgetRuntimeFramework` (`9,095 KiB`), `PostboxFramework` (`4,728 KiB`), `MtProtoKitFramework` (`800 KiB`), `SwiftSignalKitFramework` (`365 KiB`).
+  - **0 `WebKit.framework`**, **0 `SafariServices.framework`**, **0 `JavaScriptCore.framework`**, **0 `BrowserEngineKit.framework`**, **0 `RecaptchaEnterprise`**, **0 `WKWebView` / `UIWebView` / `SFSafariViewController` / `JSContext` / `SSReadingList` undefined symbols**.
+- **Artifacts & SHA-256:**
+  - Raw CI IPA (`ph.telegra.Telegraph`): `Artifacts/Vesper-NoWebKit.ipa` — `3228cdc7f505086fecf5b235a7a2c75ad14300391c65a1b8eef825a5246fbf77`
+  - Side-by-side TrollStoreLite/Dopamine IPA (`org.vesper.messenger.tg`, `ldid`-signed, isolated App Group & Keychain): `Artifacts/Vesper-Telegram13.5-NoWebKit-SideBySide.ipa` — `682aadeeed3d181a5f074d978d291923630849ee6b2eb83122ed133ae389aa09`
+- **On-device runtime status:** **NOT TESTED YET** on physical iPhone 11 Pro (awaiting owner confirmation before installing).
 
 ## Component Status Matrix
 
