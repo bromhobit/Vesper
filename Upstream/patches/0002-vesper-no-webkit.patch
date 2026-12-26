@@ -1602,7 +1602,7 @@ index 00000000..4c8c9ee5
 +    }
 +
 +    @MainActor
-+    public static func openInFirefoxDOrCopy(rawURL: String, completion: ((Bool) -> Void)? = nil) {
++    public static func openInFirefoxDOrCopy(rawURL: String, completion: (@MainActor @Sendable (Bool) -> Void)? = nil) {
 +        guard let primary = buildFirefoxDHandoffURL(target: rawURL, useAlias: false) else {
 +            completion?(false)
 +            return

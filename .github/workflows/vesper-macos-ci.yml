@@ -243,13 +243,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Restore Bazel disk & repository cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/Library/Caches/bazel-vesper
             ~/.cache/bazel-disk-vesper
-          key: bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-nowebkit
+          key: bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-nowebkit-${{ github.run_id }}
           restore-keys: |
+            bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-nowebkit-
             bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-
             bazel-vesper-${{ inputs.macos_runner }}-
 
@@ -296,6 +297,15 @@ jobs:
           python3 Scripts/check_secrets.py --root . --json Artifacts/security-report-nowebkit.json || true
           ./Benchmarks/run_benchmarks.sh || true
           cp Benchmarks/host_benchmark_latest.txt Artifacts/benchmark-report.txt || true
+
+      - name: Save Bazel disk & repository cache (even on partial compile)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/bazel-vesper
+            ~/.cache/bazel-disk-vesper
+          key: bazel-vesper-${{ inputs.macos_runner }}-${{ env.UPSTREAM_COMMIT }}-nowebkit-${{ github.run_id }}
 
       - name: Upload Vesper-NoWebKit artifacts
         if: always()
