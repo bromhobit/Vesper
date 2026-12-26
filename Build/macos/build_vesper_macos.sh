@@ -302,7 +302,24 @@ build_profile() {
     : > "${cfg_repo}/WORKSPACE"
     printf 'module(\n    name = "build_configuration",\n)\n' > "${cfg_repo}/MODULE.bazel"
     : > "${cfg_repo}/BUILD"
-    printf 'exports_files([])\n' > "${cfg_repo}/provisioning/BUILD"
+
+    # Import upstream fake-codesigning certificates & profiles for unsigned CI device IPA builds
+    (
+      cd "${TELEGRAM_DIR}"
+      python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+    )
+    cp "${TELEGRAM_DIR}"/build-system/fake-codesigning/profiles/*.mobileprovision "${cfg_repo}/provisioning/"
+    python3 - "${cfg_repo}/provisioning" <<'PYEOF'
+import os, sys
+pdir = sys.argv[1]
+files = sorted(f for f in os.listdir(pdir) if f.endswith(".mobileprovision"))
+with open(os.path.join(pdir, "BUILD"), "w", encoding="utf-8") as f:
+    f.write("exports_files([\n")
+    for name in files:
+        f.write(f'    "{name}",\n')
+    f.write("])\n")
+PYEOF
+
     python3 - "${cfg_json}" "${cfg_repo}/variables.bzl" "${BAZEL_BIN:-bazelisk}" <<'PYEOF'
 import json, sys
 cfg_path, vars_path, bazel_path = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -310,17 +327,17 @@ with open(cfg_path, "r", encoding="utf-8") as f:
     cfg = json.load(f)
 lines = [
     f'telegram_bazel_path = "{bazel_path}"',
-    'telegram_use_xcode_managed_codesigning = True',
-    f'telegram_bundle_id = "{cfg.get("bundle_id", "org.vesper.messenger.tg")}"',
+    'telegram_use_xcode_managed_codesigning = False',
+    'telegram_bundle_id = "ph.telegra.Telegraph"',
     f'telegram_api_id = "{cfg.get("api_id", "30072531")}"',
     f'telegram_api_hash = "{cfg.get("api_hash", "")}"',
-    'telegram_team_id = "0000000000"',
+    'telegram_team_id = "C67CF9S4VU"',
     'telegram_is_internal_build = "false"',
     'telegram_is_appstore_build = "false"',
     'telegram_appstore_id = "686449807"',
     'telegram_app_specific_url_scheme = "vesper"',
-    'telegram_premium_iap_product_id = "org.vesper.messenger.premium.monthly"',
-    'telegram_aps_environment = ""',
+    'telegram_premium_iap_product_id = "org.telegram.telegramPremium.monthly"',
+    'telegram_aps_environment = "production"',
     'telegram_enable_siri = False',
     'telegram_enable_icloud = False',
     'telegram_enable_watch = False',
@@ -338,7 +355,6 @@ PYEOF
     --bazelrc="${BAZELRC}"
     build
     "--config=${bazel_cfg}"
-    "--//Telegram:disableProvisioningProfiles=true"
     "--//Telegram:disableExtensions=true"
     "--define=buildNumber=10001"
     "--define=VESPER_TELEGRAM_API_ID=${api_id}"
