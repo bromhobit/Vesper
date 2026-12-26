@@ -284,6 +284,7 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
     private let thumbCache = VesperThumbCacheBox()
     private let thumbQueue = DispatchQueue(label: "org.vesper.mediacache.thumbs", qos: .userInitiated, attributes: .concurrent)
     private let tempLinkDir: URL
+    private let cloneLock = NSLock()
     private var memoryWarningObserver: NSObjectProtocol?
 
     private var isRu: Bool {
@@ -566,6 +567,11 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
                 mediaKind = .photo
                 ext = "gif"
             case "mp4_mov":
+                // Standalone `*_partial` files without a `moov` atom are incomplete
+                // streaming chunks that AVFoundation cannot decode; filter them out.
+                if entry.url.lastPathComponent.hasSuffix("_partial") && !Self.hasMP4MoovAtom(prefix: header, url: entry.url, fileSize: entry.size) {
+                    continue
+                }
                 mediaKind = .video
                 ext = "mp4"
             default:
@@ -601,16 +607,59 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
         return try? handle.read(upToCount: maxBytes)
     }
 
-    private func symlinkWithExtension(for item: VesperCachedMediaItem) -> URL {
-        try? FileManager.default.createDirectory(at: self.tempLinkDir, withIntermediateDirectories: true)
+    private static func hasMP4MoovAtom(prefix: Data, url: URL, fileSize: Int64) -> Bool {
+        let moov = Data([0x6D, 0x6F, 0x6F, 0x76]) // "moov"
+        if prefix.range(of: moov) != nil {
+            return true
+        }
+        guard fileSize > Int64(prefix.count),
+              let handle = try? FileHandle(forReadingFrom: url) else {
+            return false
+        }
+        defer { try? handle.close() }
+        let tailLen: Int64 = min(131072, fileSize)
+        let offset = UInt64(max(0, fileSize - tailLen))
+        do {
+            try handle.seek(toOffset: offset)
+            if let tail = try handle.read(upToCount: Int(tailLen)) {
+                return tail.range(of: moov) != nil
+            }
+        } catch {
+            return false
+        }
+        return false
+    }
+
+    /// Creates a sandbox-readable local copy with the real file extension inside `tempLinkDir`.
+    /// On iOS APFS, `copyItem` uses kernel copy-on-write `clonefile()` (near-zero I/O & disk space),
+    /// whereas symlinks into the App Group container are rejected by `mediaserverd` for AVPlayer.
+    private static func cloneWithExtension(item: VesperCachedMediaItem, tempDir: URL, lock: NSLock) -> URL {
+        lock.lock()
+        defer { lock.unlock() }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
         let safeName = item.url.lastPathComponent
             .replacingOccurrences(of: ":", with: "_")
             .replacingOccurrences(of: "/", with: "_")
-        let dest = self.tempLinkDir.appendingPathComponent("\(safeName).\(item.fileExtension)")
-        if !FileManager.default.fileExists(atPath: dest.path) {
-            try? FileManager.default.createSymbolicLink(at: dest, withDestinationURL: item.url)
+        let dest = tempDir.appendingPathComponent("\(safeName).\(item.fileExtension)")
+        if fm.fileExists(atPath: dest.path) {
+            return dest
         }
-        return dest
+        do {
+            try fm.copyItem(at: item.url, to: dest)
+            return dest
+        } catch {
+            // Fallback to hardlink, then symlink if APFS clone fails.
+            if (try? fm.linkItem(at: item.url, to: dest)) != nil {
+                return dest
+            }
+            try? fm.createSymbolicLink(at: dest, withDestinationURL: item.url)
+            return dest
+        }
+    }
+
+    private func clonedURL(for item: VesperCachedMediaItem) -> URL {
+        return Self.cloneWithExtension(item: item, tempDir: self.tempLinkDir, lock: self.cloneLock)
     }
 
     private func loadThumbnail(for item: VesperCachedMediaItem, targetPx: CGFloat, completion: @escaping (UIImage?) -> Void) {
@@ -619,8 +668,9 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
             completion(cached)
             return
         }
-        let linkURL = (item.kind == .video) ? self.symlinkWithExtension(for: item) : item.url
         let cacheRef = self.thumbCache
+        let tempDir = self.tempLinkDir
+        let lockRef = self.cloneLock
         if item.kind == .photo {
             self.thumbQueue.async {
                 let image = Self.decodePhotoThumbnail(url: item.url, maxPixelSize: targetPx)
@@ -634,7 +684,8 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
             }
         } else {
             self.thumbQueue.async {
-                let asset = AVURLAsset(url: linkURL)
+                let playableURL = Self.cloneWithExtension(item: item, tempDir: tempDir, lock: lockRef)
+                let asset = AVURLAsset(url: playableURL)
                 let gen = AVAssetImageGenerator(asset: asset)
                 gen.appliesPreferredTrackTransform = true
                 gen.maximumSize = CGSize(width: targetPx, height: targetPx)
@@ -687,13 +738,38 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
             return
         }
         let item = self.filteredItems[idx.item]
-        let shareURL = self.symlinkWithExtension(for: item)
-        let activity = UIActivityViewController(activityItems: [shareURL], applicationActivities: nil)
-        if let pop = activity.popoverPresentationController {
+        let sizeStr = ByteCountFormatter.string(fromByteCount: item.fileSize, countStyle: .file)
+        let sheet = UIAlertController(
+            title: "\(item.format.uppercased()) • \(sizeStr)",
+            message: nil,
+            preferredStyle: .actionSheet
+        )
+        sheet.addAction(UIAlertAction(title: self.isRu ? "Поделиться / Сохранить" : "Share / Save", style: .default) { [weak self] _ in
+            guard let strongSelf = self else { return }
+            let shareURL = strongSelf.clonedURL(for: item)
+            let activity = UIActivityViewController(activityItems: [shareURL], applicationActivities: nil)
+            if let pop = activity.popoverPresentationController {
+                pop.sourceView = strongSelf.collectionView
+                pop.sourceRect = CGRect(origin: pt, size: CGSize(width: 1.0, height: 1.0))
+            }
+            strongSelf.present(activity, animated: true)
+        })
+        sheet.addAction(UIAlertAction(title: self.isRu ? "Удалить из кеша" : "Delete from Cache", style: .destructive) { [weak self] _ in
+            guard let strongSelf = self else { return }
+            let fm = FileManager.default
+            try? fm.removeItem(at: item.url)
+            let partialURL = URL(fileURLWithPath: item.url.path + "_partial")
+            if fm.fileExists(atPath: partialURL.path) {
+                try? fm.removeItem(at: partialURL)
+            }
+            strongSelf.scanMediaCache()
+        })
+        sheet.addAction(UIAlertAction(title: self.isRu ? "Отмена" : "Cancel", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
             pop.sourceView = self.collectionView
             pop.sourceRect = CGRect(origin: pt, size: CGSize(width: 1.0, height: 1.0))
         }
-        self.present(activity, animated: true)
+        self.present(sheet, animated: true)
     }
 
     // MARK: - UICollectionViewDataSource & Delegate
@@ -738,17 +814,19 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard indexPath.item < self.filteredItems.count else { return }
         let item = self.filteredItems[indexPath.item]
-        let linkedURL = self.symlinkWithExtension(for: item)
+        let playableURL = self.clonedURL(for: item)
 
         if item.kind == .video {
-            let player = AVPlayer(url: linkedURL)
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [])
+            try? AVAudioSession.sharedInstance().setActive(true)
+            let player = AVPlayer(url: playableURL)
             let playerVC = AVPlayerViewController()
             playerVC.player = player
             self.present(playerVC, animated: true) {
                 player.play()
             }
         } else {
-            let preview = VesperPhotoPreviewViewController(item: item, shareURL: linkedURL) { [weak self] in
+            let preview = VesperPhotoPreviewViewController(item: item, shareURL: playableURL) { [weak self] in
                 self?.scanMediaCache()
             }
             let nav = UINavigationController(rootViewController: preview)
