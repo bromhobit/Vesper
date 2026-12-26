@@ -1,5 +1,5 @@
 diff --git a/Telegram/BUILD b/Telegram/BUILD
-index 50927814..e9b4310e 100644
+index 0d2c3833..b0ff8707 100644
 --- a/Telegram/BUILD
 +++ b/Telegram/BUILD
 @@ -111,6 +111,34 @@ bool_flag(
@@ -453,6 +453,183 @@ index a0868459..7b51ff83 100644
              })
          case .removeDownloadedModels:
              return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Remove Downloaded Models", kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+diff --git a/submodules/Display/Source/VesperNoWebKitHandoff.swift b/submodules/Display/Source/VesperNoWebKitHandoff.swift
+new file mode 100644
+index 00000000..50eebb75
+--- /dev/null
++++ b/submodules/Display/Source/VesperNoWebKitHandoff.swift
+@@ -0,0 +1,171 @@
++#if VESPER_NO_WEBKIT
++import Foundation
++import UIKit
++
++/// Shared Vesper No-WebKit security boundary helper (zero WebKit/SafariServices/JavaScriptCore).
++/// - Displays a clear native UIKit notice (RU/EN) whenever embedded web content is requested.
++/// - Routes user-initiated http(s) links to FirefoxD (`firefoxd://` -> `firefox://`) with
++///   RFC 3986 percent-encoding and Copy Link fallback. NEVER auto-launches Safari.
++/// - Intentionally NOT `@MainActor`-isolated so legacy `ASDisplayNode` / UIKit subclasses
++///   can invoke it from non-isolated initializers; UI/application calls dispatch to main.
++public enum VesperNoWebKitHandoff {
++    private static let rfc3986Unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
++
++    public static var isRussianLocale: Bool {
++        return Locale.preferredLanguages.first?.lowercased().hasPrefix("ru") == true
++    }
++
++    public static var disabledTitle: String {
++        return isRussianLocale ? "Веб-контент отключён" : "Embedded Web Content Disabled"
++    }
++
++    public static func disabledMessage(for feature: String) -> String {
++        if isRussianLocale {
++            return "\(feature) отключён в сборке Vesper-NoWebKit для защиты устройства. Внешние ссылки открываются только в FirefoxD по вашему подтверждению."
++        }
++        return "\(feature) is disabled in Vesper-NoWebKit for security. External links open only in FirefoxD after your confirmation."
++    }
++
++    public static func encodeRFC3986(_ raw: String) -> String? {
++        return raw.addingPercentEncoding(withAllowedCharacters: rfc3986Unreserved)
++    }
++
++    public static func buildFirefoxDHandoffURL(target rawURL: String, useAlias: Bool = false) -> URL? {
++        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard let parsed = URL(string: trimmed),
++              let scheme = parsed.scheme?.lowercased(),
++              scheme == "http" || scheme == "https",
++              parsed.host != nil,
++              parsed.user == nil,
++              parsed.password == nil,
++              !trimmed.contains("\r"),
++              !trimmed.contains("\n"),
++              let encoded = encodeRFC3986(trimmed) else {
++            return nil
++        }
++        let appScheme = useAlias ? "firefox" : "firefoxd"
++        return URL(string: "\(appScheme)://open-url?url=\(encoded)")
++    }
++
++    public static func openInFirefoxDOrCopy(rawURL: String, completion: (@Sendable (Bool) -> Void)? = nil) {
++        guard let primary = buildFirefoxDHandoffURL(target: rawURL, useAlias: false) else {
++            completion?(false)
++            return
++        }
++        let perform: () -> Void = {
++            let app = UIApplication.shared
++            if app.canOpenURL(primary) {
++                app.open(primary, options: [:]) { success in
++                    completion?(success)
++                }
++                return
++            }
++            if let alias = buildFirefoxDHandoffURL(target: rawURL, useAlias: true), app.canOpenURL(alias) {
++                app.open(alias, options: [:]) { success in
++                    completion?(success)
++                }
++                return
++            }
++            // Copy sanitized link fallback — NEVER auto-launch Safari.
++            UIPasteboard.general.string = rawURL
++            completion?(false)
++        }
++        if Thread.isMainThread {
++            perform()
++        } else {
++            DispatchQueue.main.async(execute: perform)
++        }
++    }
++
++    public static func makeDisabledNoticeView(feature: String, urlString: String? = nil, backgroundColor: UIColor = .systemBackground) -> UIView {
++        let container = UIView(frame: .zero)
++        container.backgroundColor = backgroundColor
++
++        let stack = UIStackView()
++        stack.axis = .vertical
++        stack.alignment = .center
++        stack.spacing = 12.0
++        stack.translatesAutoresizingMaskIntoConstraints = false
++
++        let iconView = UIImageView(image: UIImage(systemName: "shield.lefthalf.filled"))
++        iconView.tintColor = .secondaryLabel
++        iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 36, weight: .regular)
++        stack.addArrangedSubview(iconView)
++
++        let titleLabel = UILabel()
++        titleLabel.text = disabledTitle
++        titleLabel.font = .preferredFont(forTextStyle: .headline)
++        titleLabel.textColor = .label
++        titleLabel.textAlignment = .center
++        titleLabel.numberOfLines = 0
++        stack.addArrangedSubview(titleLabel)
++
++        let bodyLabel = UILabel()
++        bodyLabel.text = disabledMessage(for: feature)
++        bodyLabel.font = .preferredFont(forTextStyle: .subheadline)
++        bodyLabel.textColor = .secondaryLabel
++        bodyLabel.textAlignment = .center
++        bodyLabel.numberOfLines = 0
++        stack.addArrangedSubview(bodyLabel)
++
++        if let urlString = urlString, let handoff = buildFirefoxDHandoffURL(target: urlString) {
++            let hostLabel = UILabel()
++            hostLabel.text = URL(string: urlString)?.host ?? urlString
++            hostLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
++            hostLabel.textColor = .tertiaryLabel
++            hostLabel.textAlignment = .center
++            hostLabel.numberOfLines = 2
++            stack.addArrangedSubview(hostLabel)
++
++            let openButton = VesperHandoffButton(type: .system)
++            openButton.targetURL = urlString
++            openButton.accessibilityIdentifier = "vesper.nowebkit.open_firefoxd"
++            openButton.accessibilityHint = handoff.scheme ?? "firefoxd"
++            openButton.setTitle(isRussianLocale ? "Открыть в FirefoxD" : "Open in FirefoxD", for: .normal)
++            openButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
++            stack.addArrangedSubview(openButton)
++
++            let copyButton = VesperHandoffButton(type: .system)
++            copyButton.targetURL = urlString
++            copyButton.copyOnly = true
++            copyButton.accessibilityIdentifier = "vesper.nowebkit.copy_link"
++            copyButton.setTitle(isRussianLocale ? "Скопировать ссылку" : "Copy Link", for: .normal)
++            copyButton.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
++            stack.addArrangedSubview(copyButton)
++        }
++
++        container.addSubview(stack)
++        NSLayoutConstraint.activate([
++            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor),
++            stack.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 24),
++            stack.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -24),
++            stack.centerXAnchor.constraint(equalTo: container.centerXAnchor),
++        ])
++        return container
++    }
++}
++
++private final class VesperHandoffButton: UIButton {
++    var targetURL: String?
++    var copyOnly: Bool = false
++
++    override init(frame: CGRect) {
++        super.init(frame: frame)
++        self.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
++    }
++
++    required init?(coder: NSCoder) {
++        super.init(coder: coder)
++        self.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
++    }
++
++    @objc private func handleTap() {
++        guard let url = self.targetURL else { return }
++        if self.copyOnly {
++            UIPasteboard.general.string = url
++            return
++        }
++        VesperNoWebKitHandoff.openInFirefoxDOrCopy(rawURL: url)
++    }
++}
++#endif // VESPER_NO_WEBKIT
 diff --git a/submodules/GalleryUI/Sources/GalleryController.swift b/submodules/GalleryUI/Sources/GalleryController.swift
 index b3baaf55..a0039fda 100644
 --- a/submodules/GalleryUI/Sources/GalleryController.swift
@@ -1036,7 +1213,7 @@ index bb7470b2..ad8a1ec4 100644
  import Intents
  import LegacyComponents
 diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift
-index 90f10ea7..52b4943c 100644
+index 90f10ea7..ec6bcd7c 100644
 --- a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift
 +++ b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenLinkContextMenu.swift
 @@ -16,7 +16,9 @@ import TelegramUIPreferences
@@ -1049,36 +1226,52 @@ index 90f10ea7..52b4943c 100644
  import TelegramPresentationData
  
  private struct ChatLinkOpenMode {
-@@ -306,7 +308,9 @@ extension ChatControllerImpl {
+@@ -303,12 +305,14 @@ extension ChatControllerImpl {
+                         self.present(UndoOverlayController(presentationData: self.presentationData, content: content, elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                     })))
+                     if canAddToReadingList {
++                        #if !VESPER_NO_WEBKIT
                          items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.Conversation_AddToReadingList, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor) }, action: { _, f in
                              f(.default)
                              if let link = URL(string: url) {
-+                                #if !VESPER_NO_WEBKIT
                                  let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
-+                                #endif
                              }
                          })))
++                        #endif
                      }
-@@ -371,7 +375,9 @@ extension ChatControllerImpl {
+                     self.chatDisplayNode.dismissInput()
+                     let controller = makeContextController(presentationData: self.presentationData, source: anchorSource, items: .single(ContextController.Items(content: .list(items))), recognizer: nil, gesture: nil, disableScreenshots: false)
+@@ -368,12 +372,14 @@ extension ChatControllerImpl {
+                     self.present(UndoOverlayController(presentationData: self.presentationData, content: content, elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                 }))
+                 if canAddToReadingList {
++                    #if !VESPER_NO_WEBKIT
                      items.append(ActionSheetButtonItem(title: self.presentationData.strings.Conversation_AddToReadingList, color: .accent, action: { [weak actionSheet] in
                          actionSheet?.dismissAnimated()
                          if let link = URL(string: url) {
-+                            #if !VESPER_NO_WEBKIT
                              let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
-+                            #endif
                          }
                      }))
++                    #endif
                  }
-@@ -477,7 +483,9 @@ extension ChatControllerImpl {
-                         f(.default)
+                 actionSheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
+                     ActionSheetButtonItem(title: self.presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+@@ -472,6 +478,7 @@ extension ChatControllerImpl {
+             )
  
-                         if let link = URL(string: url) {
-+                            #if !VESPER_NO_WEBKIT
-                             let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
-+                            #endif
+             if canAddToReadingList {
++                #if !VESPER_NO_WEBKIT
+                 items.append(
+                     .action(ContextMenuActionItem(text: self.presentationData.strings.Conversation_AddToReadingList, icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                         f(.default)
+@@ -481,6 +488,7 @@ extension ChatControllerImpl {
                          }
                      }))
                  )
++                #endif
+             }
+ 
+             return ContextController.Items(content: .list(items))
 diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift
 index e3588408..84d6d22c 100644
 --- a/submodules/TelegramUI/Sources/Chat/ChatControllerOpenPeer.swift
@@ -1150,7 +1343,7 @@ index 51ea8df4..3ce2436b 100644
  import Intents
  import LegacyComponents
 diff --git a/submodules/TelegramUI/Sources/TextLinkHandling.swift b/submodules/TelegramUI/Sources/TextLinkHandling.swift
-index 8a3f1c92..4411cccb 100644
+index 8a3f1c92..fb418453 100644
 --- a/submodules/TelegramUI/Sources/TextLinkHandling.swift
 +++ b/submodules/TelegramUI/Sources/TextLinkHandling.swift
 @@ -6,7 +6,9 @@ import SwiftSignalKit
@@ -1163,16 +1356,22 @@ index 8a3f1c92..4411cccb 100644
  import OpenInExternalAppUI
  import InstantPageUI
  import HashtagSearchUI
-@@ -248,7 +250,9 @@ func handleTextLinkActionImpl(context: AccountContext, peerId: EnginePeer.Id?, n
+@@ -243,6 +245,7 @@ func handleTextLinkActionImpl(context: AccountContext, peerId: EnginePeer.Id?, n
+                         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                         controller.present(UndoOverlayController(presentationData: presentationData, content: content, elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                     })))
++                    #if !VESPER_NO_WEBKIT
+                     items.append(.action(ContextMenuActionItem(text: presentationData.strings.Conversation_AddToReadingList, icon: { theme in
+                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadingList"), color: theme.contextMenu.primaryColor)
                      }, action: { _, f in
-                         f(.default)
-                         if let link = URL(string: url) {
-+                            #if !VESPER_NO_WEBKIT
+@@ -251,6 +254,7 @@ func handleTextLinkActionImpl(context: AccountContext, peerId: EnginePeer.Id?, n
                              let _ = try? SSReadingList.default()?.addItem(with: link, title: nil, previewText: nil)
-+                            #endif
                          }
                      })))
++                    #endif
                      presentMenu(items)
+                 case let .mention(mention):
+                     var items: [ContextMenuItem] = []
 diff --git a/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift b/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift
 index e86ff2b8..2ebfe8a0 100644
 --- a/submodules/TelegramUI/Sources/WebProxyCarrierWindowHost.swift
@@ -1874,181 +2073,3 @@ index 18a7b8de..a8841cab 100644
  }
 +
 +#endif // !VESPER_NO_WEBKIT
-
-diff --git a/submodules/Display/Source/VesperNoWebKitHandoff.swift b/submodules/Display/Source/VesperNoWebKitHandoff.swift
-new file mode 100644
-index 00000000..50eebb75
---- /dev/null
-+++ b/submodules/Display/Source/VesperNoWebKitHandoff.swift
-@@ -0,0 +1,171 @@
-+#if VESPER_NO_WEBKIT
-+import Foundation
-+import UIKit
-+
-+/// Shared Vesper No-WebKit security boundary helper (zero WebKit/SafariServices/JavaScriptCore).
-+/// - Displays a clear native UIKit notice (RU/EN) whenever embedded web content is requested.
-+/// - Routes user-initiated http(s) links to FirefoxD (`firefoxd://` -> `firefox://`) with
-+///   RFC 3986 percent-encoding and Copy Link fallback. NEVER auto-launches Safari.
-+/// - Intentionally NOT `@MainActor`-isolated so legacy `ASDisplayNode` / UIKit subclasses
-+///   can invoke it from non-isolated initializers; UI/application calls dispatch to main.
-+public enum VesperNoWebKitHandoff {
-+    private static let rfc3986Unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-+
-+    public static var isRussianLocale: Bool {
-+        return Locale.preferredLanguages.first?.lowercased().hasPrefix("ru") == true
-+    }
-+
-+    public static var disabledTitle: String {
-+        return isRussianLocale ? "Веб-контент отключён" : "Embedded Web Content Disabled"
-+    }
-+
-+    public static func disabledMessage(for feature: String) -> String {
-+        if isRussianLocale {
-+            return "\(feature) отключён в сборке Vesper-NoWebKit для защиты устройства. Внешние ссылки открываются только в FirefoxD по вашему подтверждению."
-+        }
-+        return "\(feature) is disabled in Vesper-NoWebKit for security. External links open only in FirefoxD after your confirmation."
-+    }
-+
-+    public static func encodeRFC3986(_ raw: String) -> String? {
-+        return raw.addingPercentEncoding(withAllowedCharacters: rfc3986Unreserved)
-+    }
-+
-+    public static func buildFirefoxDHandoffURL(target rawURL: String, useAlias: Bool = false) -> URL? {
-+        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
-+        guard let parsed = URL(string: trimmed),
-+              let scheme = parsed.scheme?.lowercased(),
-+              scheme == "http" || scheme == "https",
-+              parsed.host != nil,
-+              parsed.user == nil,
-+              parsed.password == nil,
-+              !trimmed.contains("\r"),
-+              !trimmed.contains("\n"),
-+              let encoded = encodeRFC3986(trimmed) else {
-+            return nil
-+        }
-+        let appScheme = useAlias ? "firefox" : "firefoxd"
-+        return URL(string: "\(appScheme)://open-url?url=\(encoded)")
-+    }
-+
-+    public static func openInFirefoxDOrCopy(rawURL: String, completion: (@Sendable (Bool) -> Void)? = nil) {
-+        guard let primary = buildFirefoxDHandoffURL(target: rawURL, useAlias: false) else {
-+            completion?(false)
-+            return
-+        }
-+        let perform: () -> Void = {
-+            let app = UIApplication.shared
-+            if app.canOpenURL(primary) {
-+                app.open(primary, options: [:]) { success in
-+                    completion?(success)
-+                }
-+                return
-+            }
-+            if let alias = buildFirefoxDHandoffURL(target: rawURL, useAlias: true), app.canOpenURL(alias) {
-+                app.open(alias, options: [:]) { success in
-+                    completion?(success)
-+                }
-+                return
-+            }
-+            // Copy sanitized link fallback — NEVER auto-launch Safari.
-+            UIPasteboard.general.string = rawURL
-+            completion?(false)
-+        }
-+        if Thread.isMainThread {
-+            perform()
-+        } else {
-+            DispatchQueue.main.async(execute: perform)
-+        }
-+    }
-+
-+    public static func makeDisabledNoticeView(feature: String, urlString: String? = nil, backgroundColor: UIColor = .systemBackground) -> UIView {
-+        let container = UIView(frame: .zero)
-+        container.backgroundColor = backgroundColor
-+
-+        let stack = UIStackView()
-+        stack.axis = .vertical
-+        stack.alignment = .center
-+        stack.spacing = 12.0
-+        stack.translatesAutoresizingMaskIntoConstraints = false
-+
-+        let iconView = UIImageView(image: UIImage(systemName: "shield.lefthalf.filled"))
-+        iconView.tintColor = .secondaryLabel
-+        iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 36, weight: .regular)
-+        stack.addArrangedSubview(iconView)
-+
-+        let titleLabel = UILabel()
-+        titleLabel.text = disabledTitle
-+        titleLabel.font = .preferredFont(forTextStyle: .headline)
-+        titleLabel.textColor = .label
-+        titleLabel.textAlignment = .center
-+        titleLabel.numberOfLines = 0
-+        stack.addArrangedSubview(titleLabel)
-+
-+        let bodyLabel = UILabel()
-+        bodyLabel.text = disabledMessage(for: feature)
-+        bodyLabel.font = .preferredFont(forTextStyle: .subheadline)
-+        bodyLabel.textColor = .secondaryLabel
-+        bodyLabel.textAlignment = .center
-+        bodyLabel.numberOfLines = 0
-+        stack.addArrangedSubview(bodyLabel)
-+
-+        if let urlString = urlString, let handoff = buildFirefoxDHandoffURL(target: urlString) {
-+            let hostLabel = UILabel()
-+            hostLabel.text = URL(string: urlString)?.host ?? urlString
-+            hostLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
-+            hostLabel.textColor = .tertiaryLabel
-+            hostLabel.textAlignment = .center
-+            hostLabel.numberOfLines = 2
-+            stack.addArrangedSubview(hostLabel)
-+
-+            let openButton = VesperHandoffButton(type: .system)
-+            openButton.targetURL = urlString
-+            openButton.accessibilityIdentifier = "vesper.nowebkit.open_firefoxd"
-+            openButton.accessibilityHint = handoff.scheme ?? "firefoxd"
-+            openButton.setTitle(isRussianLocale ? "Открыть в FirefoxD" : "Open in FirefoxD", for: .normal)
-+            openButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
-+            stack.addArrangedSubview(openButton)
-+
-+            let copyButton = VesperHandoffButton(type: .system)
-+            copyButton.targetURL = urlString
-+            copyButton.copyOnly = true
-+            copyButton.accessibilityIdentifier = "vesper.nowebkit.copy_link"
-+            copyButton.setTitle(isRussianLocale ? "Скопировать ссылку" : "Copy Link", for: .normal)
-+            copyButton.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
-+            stack.addArrangedSubview(copyButton)
-+        }
-+
-+        container.addSubview(stack)
-+        NSLayoutConstraint.activate([
-+            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 24),
-+            stack.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -24),
-+            stack.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-+        ])
-+        return container
-+    }
-+}
-+
-+private final class VesperHandoffButton: UIButton {
-+    var targetURL: String?
-+    var copyOnly: Bool = false
-+
-+    override init(frame: CGRect) {
-+        super.init(frame: frame)
-+        self.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
-+    }
-+
-+    required init?(coder: NSCoder) {
-+        super.init(coder: coder)
-+        self.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
-+    }
-+
-+    @objc private func handleTap() {
-+        guard let url = self.targetURL else { return }
-+        if self.copyOnly {
-+            UIPasteboard.general.string = url
-+            return
-+        }
-+        VesperNoWebKitHandoff.openInFirefoxDOrCopy(rawURL: url)
-+    }
-+}
-+#endif // VESPER_NO_WEBKIT

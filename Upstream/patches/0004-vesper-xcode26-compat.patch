@@ -103,3 +103,21 @@ index 413fb318..7c0fd8b7 100644
 
  private func screencastCaptureKitLog(_ text: String) {
      Logger.shared.log("Screencast", "CaptureKit: \(text)")
+diff --git a/submodules/TelegramUI/Components/ShareScreen/BUILD b/submodules/TelegramUI/Components/ShareScreen/BUILD
+index 00000000..11111111 100644
+--- a/submodules/TelegramUI/Components/ShareScreen/BUILD
++++ b/submodules/TelegramUI/Components/ShareScreen/BUILD
+@@ -8,8 +8,12 @@ swift_library(
+     srcs = glob([
+         "Sources/**/*.swift",
+     ]),
++    features = [
++        "-swift.opt_uses_osize",
++        "-swift.opt_uses_wmo",
++    ],
+     copts = [
+-        "-warnings-as-errors",
++        "-Onone",
+     ],
+     deps = [
+         "//submodules/AsyncDisplayKit",
