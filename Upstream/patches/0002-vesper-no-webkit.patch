@@ -976,6 +976,26 @@ index c5edeaae..7c43278b 100644
                              
                      let presentationData = context.sharedContext.currentPresentationData.with { $0 }
                      controller?.present(UndoOverlayController(
+diff --git a/submodules/TelegramUI/BUILD b/submodules/TelegramUI/BUILD
+index ed6f4402..7b97e45f 100644
+--- a/submodules/TelegramUI/BUILD
++++ b/submodules/TelegramUI/BUILD
+@@ -81,9 +81,13 @@ swift_library(
+         ],
+         "//conditions:default": [],
+     }),
+-    deps = [
++    deps = select({
++        "//Telegram:vesper_no_webkit_enabled": [],
++        "//conditions:default": [
++            "//third-party/recaptcha:RecaptchaEnterprise",
++        ],
++    }) + [
+         "//submodules/CrashReporting:CrashReporting",
+-        "//third-party/recaptcha:RecaptchaEnterprise",
+         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+         "//submodules/SSignalKit/SSignalKit:SSignalKit",
+         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
 diff --git a/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift b/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
 index 81153ff7..1d2ccd1e 100644
 --- a/submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
@@ -1184,6 +1204,49 @@ index 67ff0d7a..94a5a74a 100644
              })))
          }
  
+diff --git a/submodules/TelegramUI/Sources/AppDelegate.swift b/submodules/TelegramUI/Sources/AppDelegate.swift
+index 6444271d..ecc5076a 100644
+--- a/submodules/TelegramUI/Sources/AppDelegate.swift
++++ b/submodules/TelegramUI/Sources/AppDelegate.swift
+@@ -44,7 +44,9 @@ import MediaEditor
+ import TelegramUIDeclareEncodables
+ import ContextMenuScreen
+ import MetalEngine
++#if !VESPER_NO_WEBKIT
+ import RecaptchaEnterprise
++#endif
+ import NavigationBarNode
+ import NavigationBarComponent
+ import NavigationExpansionTransition
+@@ -337,7 +339,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+     private let voipDeviceToken = Promise<Data?>(nil)
+     private let regularDeviceToken = Promise<Data?>(nil)
+     
++    #if !VESPER_NO_WEBKIT
+     private var recaptchaClientsBySiteKey: [String: Promise<RecaptchaClient>] = [:]
++    #endif
+         
+     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+         precondition(!testIsLaunched)
+@@ -613,6 +617,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+             },
+             externalRequestVerificationStream: self.firebaseRequestVerificationSecretStream.get(),
+             externalRecaptchaRequestVerification: { method, siteKey in
++                #if VESPER_NO_WEBKIT
++                _ = (method, siteKey)
++                return .single(nil)
++                #else
+                 return Signal<String?, NoError> { subscriber in
+                     // Recaptcha.fetchClient's completion is @Sendable, so it does not inherit this
+                     // closure's inferred main-actor isolation: from inside it neither the Promise (a
+@@ -675,6 +683,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+                     }).startStandalone(next: subscriber.putNext, error: subscriber.putError, completed: subscriber.putCompletion)
+                 }
+                 |> runOn(Queue.mainQueue())
++                #endif
+             },
+             autolockDeadine: autolockDeadine,
+             encryptionProvider: OpenSSLEncryptionProvider(),
 diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
 index bacb57f8..2c1bedd7 100644
 --- a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift

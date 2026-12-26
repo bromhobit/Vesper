@@ -234,30 +234,38 @@ audit_ipa_dependencies() {
   } > "${report_path}"
 
   while IFS= read -r -d '' bin; do
-    if file "${bin}" | grep -q "Mach-O"; then
-      local rel="${bin#${tmp_extract}/}"
-      local otool_out
-      otool_out="$(otool -L "${bin}" 2>&1 || true)"
-      local nm_out
-      nm_out="$(nm -u "${bin}" 2>&1 | grep -E "WKWebView|UIWebView|SFSafariViewController|JSContext|ASWebAuthenticationSession|WKWebsiteDataStore|SSReadingList" || true)"
-      {
-        echo "## ${rel}"
+    local magic
+    magic="$(od -An -tx4 -N4 "${bin}" 2>/dev/null | tr -d ' \n' || true)"
+    case "${magic}" in
+      feedfacf|cffaedfe|feedface|cefaedfe|cafebabe|bebafeca) ;;
+      *) continue ;;
+    esac
+    local rel="${bin#${tmp_extract}/}"
+    local otool_out
+    otool_out="$(otool -L "${bin}" 2>&1 || true)"
+    local nm_out
+    if command -v dyld_info >/dev/null 2>&1; then
+      nm_out="$(dyld_info -imports "${bin}" 2>&1 | grep -E "WKWebView|UIWebView|SFSafariViewController|JSContext|ASWebAuthenticationSession|WKWebsiteDataStore|SSReadingList|BEWebContentProcess" || true)"
+    else
+      nm_out="$(nm -u -j "${bin}" 2>&1 | grep -E "WKWebView|UIWebView|SFSafariViewController|JSContext|ASWebAuthenticationSession|WKWebsiteDataStore|SSReadingList|BEWebContentProcess" || true)"
+    fi
+    {
+      echo "## ${rel}"
+      echo "\`\`\`"
+      echo "${otool_out}"
+      echo "\`\`\`"
+      if [[ -n "${nm_out}" ]]; then
+        echo "Forbidden undefined symbols:"
         echo "\`\`\`"
-        echo "${otool_out}"
+        echo "${nm_out}"
         echo "\`\`\`"
-        if [[ -n "${nm_out}" ]]; then
-          echo "Forbidden undefined symbols:"
-          echo "\`\`\`"
-          echo "${nm_out}"
-          echo "\`\`\`"
-        fi
-        echo ""
-      } >> "${report_path}"
-
-      if echo "${otool_out}" | grep -qE "${forbidden_re}" || [[ -n "${nm_out}" ]]; then
-        violations=$((violations + 1))
-        echo "  [WARN/VIOLATION] Forbidden WebKit/SafariServices/JSC ref in ${rel}" >&2
       fi
+      echo ""
+    } >> "${report_path}"
+
+    if echo "${otool_out}" | grep -qE "${forbidden_re}" || [[ -n "${nm_out}" ]]; then
+      violations=$((violations + 1))
+      echo "  [WARN/VIOLATION] Forbidden WebKit/SafariServices/JSC ref in ${rel}" >&2
     fi
   done < <(find "${tmp_extract}/Payload" -type f -print0)
 
