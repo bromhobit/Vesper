@@ -1,6 +1,5 @@
 # Vesper — Bazel Build Profile Configuration for macOS / Xcode (Bazel 9 / rules_swift)
-# Preserves upstream Telegram-iOS .bazelrc (critical for --noincompatible_target_cpu_from_platform)
-try-import %workspace%/.bazelrc
+# Note: Bazel automatically reads %workspace%/.bazelrc; do not re-import it here.
 
 # Common Apple iOS arm64 settings (iPhone 11 Pro / A13 Bionic target, iOS 15.0+)
 build:vesper_common --apple_platform_type=ios
@@ -12,7 +11,6 @@ build:vesper_common --define=VESPER_ENABLE_RUST_CORE=1
 build:vesper_common --define=VESPER_DISABLE_TELEMETRY=1
 build:vesper_common --define=VESPER_FIREFOXD_INTEGRATION=1
 build:vesper_common --define=VESPER_WEBKITSHIELD_POLICY=1
-build:vesper_common --//Telegram:vesper_enable_rust_core=true
 build:vesper_common --features=swift.opt_uses_wmo
 build:vesper_common --features=swift.opt_uses_osize
 build:vesper_common --features=dead_strip

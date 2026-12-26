@@ -347,9 +347,6 @@ PYEOF
   if [[ -n "${VESPER_BAZEL_DISK_CACHE:-}" ]]; then
     build_cmd+=("--disk_cache=${VESPER_BAZEL_DISK_CACHE}")
   fi
-  if [[ "${OVERRIDE_XCODE}" -eq 1 && -n "${DEVELOPER_DIR:-}" ]]; then
-    build_cmd+=("--xcode_version_config=@local_config_xcode//:host_xcodes")
-  fi
   build_cmd+=("//Telegram:Telegram")
 
   if [[ "$DRY_RUN" -eq 1 ]]; then
