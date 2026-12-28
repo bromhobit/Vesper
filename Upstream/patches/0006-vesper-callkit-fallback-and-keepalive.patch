@@ -1,0 +1,151 @@
+diff --git a/submodules/TelegramCallsUI/Sources/PresentationCall.swift b/submodules/TelegramCallsUI/Sources/PresentationCall.swift
+index acedec1..5ad153b 100644
+--- a/submodules/TelegramCallsUI/Sources/PresentationCall.swift
++++ b/submodules/TelegramCallsUI/Sources/PresentationCall.swift
+@@ -800,22 +800,12 @@ public final class PresentationCallImpl: PresentationCall {
+                             phoneNumber: phoneNumber,
+                             isVideo: sessionState.type == .video,
+                             displayTitle: self.peer?.debugDisplayTitle ?? "Unknown",
+-                            completion: { [weak self] error in
++                            completion: { error in
+                                 if let error = error {
+                                     if error.domain == "com.apple.CallKit.error.incomingcall" && (error.code == -3 || error.code == 3) {
+                                         Logger.shared.log("PresentationCall", "reportIncomingCall device in DND mode")
+-                                        Queue.mainQueue().async {
+-                                            /*if let strongSelf = self {
+-                                                strongSelf.callSessionManager.drop(internalId: strongSelf.internalId, reason: .busy, debugLog: .single(nil))
+-                                            }*/
+-                                        }
+                                     } else {
+-                                        Logger.shared.log("PresentationCall", "reportIncomingCall error \(error)")
+-                                        Queue.mainQueue().async {
+-                                            if let strongSelf = self {
+-                                                strongSelf.callSessionManager.drop(internalId: strongSelf.internalId, reason: .hangUp, debugLog: .single(nil))
+-                                            }
+-                                        }
++                                        Logger.shared.log("PresentationCall", "reportIncomingCall error \(error) - continuing in-app without CallKit")
+                                     }
+                                 }
+                             }
+diff --git a/submodules/TelegramCallsUI/Sources/PresentationCallManager.swift b/submodules/TelegramCallsUI/Sources/PresentationCallManager.swift
+index 78871f5..c48ee60 100644
+--- a/submodules/TelegramCallsUI/Sources/PresentationCallManager.swift
++++ b/submodules/TelegramCallsUI/Sources/PresentationCallManager.swift
+@@ -1,4 +1,6 @@
+ import Foundation
++import UIKit
++import UserNotifications
+ import AsyncDisplayKit
+ import TelegramCore
+ import SwiftSignalKit
+@@ -116,6 +118,8 @@ public final class PresentationCallManagerImpl: PresentationCallManager {
+     private var callSettingsDisposable: Disposable?
+     
+     private var resumeMedia: Bool = false
++    private var vesperNotifiedRingingCallIds = Set<UUID>()
++    private var vesperLastNotifiedCallActive: Bool = false
+     
+     public static var voipMaxLayer: Int32 {
+         return OngoingCallContext.maxLayer
+@@ -320,7 +324,53 @@ public final class PresentationCallManagerImpl: PresentationCallManager {
+         self.isConferenceReadyDisposable?.dispose()
+     }
+     
++    private func vesperNotifyCallStateIfNeeded() {
++        let isActive = self.currentCallValue != nil || self.currentGroupCallValue != nil
++        if self.vesperLastNotifiedCallActive != isActive {
++            self.vesperLastNotifiedCallActive = isActive
++            NotificationCenter.default.post(
++                name: NSNotification.Name("VesperCallStateChanged"),
++                object: nil,
++                userInfo: ["active": isActive]
++            )
++        }
++    }
++    
++    private func scheduleLocalIncomingCallNotificationIfNeeded(callId: UUID, displayTitle: String, isVideo: Bool) {
++        if self.vesperNotifiedRingingCallIds.contains(callId) {
++            return
++        }
++        guard UIApplication.shared.applicationState != .active else {
++            return
++        }
++        self.vesperNotifiedRingingCallIds.insert(callId)
++        let content = UNMutableNotificationContent()
++        content.title = displayTitle
++        let prefersRussian = Locale.preferredLanguages.first?.lowercased().hasPrefix("ru") ?? false
++        if isVideo {
++            content.body = prefersRussian ? "Входящий видеозвонок" : "Incoming video call"
++        } else {
++            content.body = prefersRussian ? "Входящий звонок" : "Incoming call"
++        }
++        content.sound = .default
++        content.interruptionLevel = .timeSensitive
++        let request = UNNotificationRequest(
++            identifier: "vesper.incoming.call.\(callId.uuidString)",
++            content: content,
++            trigger: nil
++        )
++        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
++    }
++    
+     private func ringingStatesUpdated(_ ringingStates: [(AccountContext, EnginePeer, CallSessionRingingState, Bool, NetworkType)], enableCallKit: Bool) {
++        let activeRingingIds = Set(ringingStates.map { $0.2.id })
++        let removedRingingIds = self.vesperNotifiedRingingCallIds.subtracting(activeRingingIds)
++        if !removedRingingIds.isEmpty {
++            let identifiers = removedRingingIds.map { "vesper.incoming.call.\($0.uuidString)" }
++            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
++            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
++            self.vesperNotifiedRingingCallIds.formIntersection(activeRingingIds)
++        }
+         if let firstState = ringingStates.first {
+             if self.currentCall == nil && self.currentGroupCall == nil {
+                 self.currentCallDisposable.set((combineLatest(
+@@ -366,6 +416,11 @@ public final class PresentationCallManagerImpl: PresentationCallManager {
+                         preferredVideoCodec: nil
+                     )
+                     strongSelf.updateCurrentCall(call)
++                    strongSelf.scheduleLocalIncomingCallNotificationIfNeeded(
++                        callId: firstState.2.id,
++                        displayTitle: firstState.1.debugDisplayTitle,
++                        isVideo: firstState.2.isVideo
++                    )
+                 }))
+             } else if !"".isEmpty, let currentCall = self.currentCall, currentCall.peerId == firstState.1.id, currentCall.peerId.id._internalGetInt64Value() < firstState.0.account.peerId.id._internalGetInt64Value() {
+                 let _ = currentCall.hangUp().startStandalone()
+@@ -760,6 +815,7 @@ public final class PresentationCallManagerImpl: PresentationCallManager {
+             self.resumeMedia = false
+             self.resumeMediaPlayback()
+         }
++        self.vesperNotifyCallStateIfNeeded()
+     }
+     
+     private func updateCurrentGroupCall(_ value: VideoChatCall?) {
+@@ -849,6 +905,7 @@ public final class PresentationCallManagerImpl: PresentationCallManager {
+             self.resumeMedia = false
+             self.resumeMediaPlayback()
+         }
++        self.vesperNotifyCallStateIfNeeded()
+     }
+     
+     private func requestScheduleGroupCall(accountContext: AccountContext, peerId: EnginePeer.Id, internalId: CallSessionInternalId = CallSessionInternalId(), parentController: ViewController) -> Signal<Bool, NoError> {
+diff --git a/submodules/TelegramUI/Sources/AppDelegate.swift b/submodules/TelegramUI/Sources/AppDelegate.swift
+index 07d26cb..a7339e2 100644
+--- a/submodules/TelegramUI/Sources/AppDelegate.swift
++++ b/submodules/TelegramUI/Sources/AppDelegate.swift
+@@ -58,6 +58,7 @@ import WalletSendScreen
+ import PasscodeCore
+ import LiquidGlassShapes
+ import MTProtoRustEngine
++import VesperRustCore
+ import ChatControllerInteraction
+ import ChatMediaSend
+ 
+@@ -350,6 +351,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
+         CrashReportCollector.shared.start()
+         // Before any account asks for the speech model list: the library's version and this build.
+         ChatInputDictationModels.registerClient()
++        VesperBackgroundKeepalive.shared.installLifecycleObservers()
+         
+         let _ = voipTokenPromise.get().start(next: { token in
+             self.voipDeviceToken.set(.single(token))

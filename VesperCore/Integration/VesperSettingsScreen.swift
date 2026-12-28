@@ -323,6 +323,8 @@ public final class VesperSettingsScreen: ViewController {
             UserDefaults.standard.set(sender.isOn, forKey: Self.prefShowMessageIdKey)
         case 205:
             UserDefaults.standard.set(sender.isOn, forKey: Self.prefJumpToFirstMessageKey)
+        case 206:
+            VesperBackgroundKeepalive.shared.isEnabled = sender.isOn
         default:
             break
         }
@@ -366,7 +368,7 @@ extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
         case .performance: return 2
         case .linkProtection: return 2
         case .firefoxD: return 2
-        case .powerFeatures: return 5
+        case .powerFeatures: return 6
         }
     }
 
@@ -519,10 +521,18 @@ extension VesperSettingsScreen: UITableViewDataSource, UITableViewDelegate {
                 cell.textLabel?.text = self.isRu ? "Показывать ID сообщения в меню" : "Show Message ID in Menu"
                 let current = UserDefaults.standard.bool(forKey: Self.prefShowMessageIdKey)
                 cell.accessoryView = self.makeSwitch(tag: 204, isOn: current)
-            } else {
+            } else if indexPath.row == 4 {
                 cell.textLabel?.text = self.isRu ? "«В начало чата» в меню сообщения" : "Jump to First Message in Menu"
                 let current = UserDefaults.standard.bool(forKey: Self.prefJumpToFirstMessageKey)
                 cell.accessoryView = self.makeSwitch(tag: 205, isOn: current)
+            } else {
+                cell.textLabel?.text = self.isRu
+                    ? "Фоновая работа (звонки без Apple Push)"
+                    : "Background Keepalive (Calls without APNs)"
+                cell.detailTextLabel?.text = self.isRu
+                    ? "Тихий звук с mixWithOthers держит MTProto в фоне (~5–10% батареи/день)"
+                    : "Silent mixWithOthers audio keeps MTProto connected (~5–10% battery/day)"
+                cell.accessoryView = self.makeSwitch(tag: 206, isOn: VesperBackgroundKeepalive.shared.isEnabled)
             }
         }
         return cell

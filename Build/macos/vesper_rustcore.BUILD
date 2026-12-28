@@ -177,6 +177,7 @@ swift_library(
     module_name = "VesperRustCore",
     srcs = [
         "Sources/VesperRustBridge.swift",
+        "Sources/VesperBackgroundKeepalive.swift",
         "Sources/VesperSettingsScreen.swift",
         "Sources/VesperMediaCacheScreen.swift",
     ],
@@ -190,6 +191,7 @@ swift_library(
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/TelegramPresentationData",
         "//submodules/AccountContext",
+        "//submodules/FFMpegBinding:FFMpegBinding",
     ],
     visibility = ["//visibility:public"],
 )
