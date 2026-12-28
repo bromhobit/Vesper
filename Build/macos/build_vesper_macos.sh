@@ -393,7 +393,7 @@ PYEOF
     build
     "--config=${bazel_cfg}"
     "--//Telegram:disableExtensions=true"
-    "--define=buildNumber=${VESPER_BUILD_NUMBER:-10005}"
+    "--define=buildNumber=${VESPER_BUILD_NUMBER:-10006}"
     "--define=VESPER_TELEGRAM_API_ID=${api_id}"
     "--define=VESPER_CONFIG_JSON=${cfg_json}"
   )

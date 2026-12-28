@@ -39,68 +39,70 @@ private enum VesperFFMpegHelper {
     }
 
     static func probe(path: String) -> VideoProbeResult {
-        self.ensureInitialized()
-        let fmt = FFMpegAVFormatContext()
-        guard fmt.openInput(withDirectFilePath: path), fmt.findStreamInfo() else {
-            return VideoProbeResult(
-                hasVideoStream: false,
-                hasAudioStream: false,
-                videoStreamIndex: -1,
-                codecId: 0,
-                requiresSoftwareDecoder: false,
-                durationSeconds: 0.0,
-                width: 0,
-                height: 0
-            )
-        }
-        let audioStreams = fmt.streamIndices(for: FFMpegAVFormatStreamTypeAudio)
-        let hasAudio = !audioStreams.isEmpty
-        var chosenIndex: Int32 = -1
-        var chosenCodecId: Int32 = 0
-        var width = 0
-        var height = 0
-
-        for num in fmt.streamIndices(for: FFMpegAVFormatStreamTypeVideo) {
-            let idx = num.int32Value
-            if fmt.isAttachedPic(atStreamIndex: idx) {
-                continue
+        return autoreleasepool {
+            self.ensureInitialized()
+            let fmt = FFMpegAVFormatContext()
+            guard fmt.openInput(withDirectFilePath: path), fmt.findStreamInfo() else {
+                return VideoProbeResult(
+                    hasVideoStream: false,
+                    hasAudioStream: false,
+                    videoStreamIndex: -1,
+                    codecId: 0,
+                    requiresSoftwareDecoder: false,
+                    durationSeconds: 0.0,
+                    width: 0,
+                    height: 0
+                )
             }
-            chosenIndex = idx
-            chosenCodecId = fmt.codecId(atStreamIndex: idx)
-            let metrics = fmt.metricsForStream(at: idx)
-            width = Int(metrics.width)
-            height = Int(metrics.height)
-            break
-        }
+            let audioStreams = fmt.streamIndices(for: FFMpegAVFormatStreamTypeAudio)
+            let hasAudio = !audioStreams.isEmpty
+            var chosenIndex: Int32 = -1
+            var chosenCodecId: Int32 = 0
+            var width = 0
+            var height = 0
 
-        guard chosenIndex >= 0 else {
+            for num in fmt.streamIndices(for: FFMpegAVFormatStreamTypeVideo) {
+                let idx = num.int32Value
+                if fmt.isAttachedPic(atStreamIndex: idx) {
+                    continue
+                }
+                chosenIndex = idx
+                chosenCodecId = fmt.codecId(atStreamIndex: idx)
+                let metrics = fmt.metricsForStream(at: idx)
+                width = Int(metrics.width)
+                height = Int(metrics.height)
+                break
+            }
+
+            guard chosenIndex >= 0 else {
+                return VideoProbeResult(
+                    hasVideoStream: false,
+                    hasAudioStream: hasAudio,
+                    videoStreamIndex: -1,
+                    codecId: 0,
+                    requiresSoftwareDecoder: false,
+                    durationSeconds: max(0.0, fmt.duration()),
+                    width: 0,
+                    height: 0
+                )
+            }
+
+            let needsSW = (chosenCodecId != FFMpegCodecIdH264 &&
+                           chosenCodecId != FFMpegCodecIdHEVC &&
+                           chosenCodecId != FFMpegCodecIdMPEG4)
+            let rawDur = fmt.duration()
+            let dur = rawDur.isFinite && rawDur > 0.0 ? rawDur : 0.0
             return VideoProbeResult(
-                hasVideoStream: false,
+                hasVideoStream: true,
                 hasAudioStream: hasAudio,
-                videoStreamIndex: -1,
-                codecId: 0,
-                requiresSoftwareDecoder: false,
-                durationSeconds: max(0.0, fmt.duration()),
-                width: 0,
-                height: 0
+                videoStreamIndex: chosenIndex,
+                codecId: chosenCodecId,
+                requiresSoftwareDecoder: needsSW,
+                durationSeconds: dur,
+                width: width,
+                height: height
             )
         }
-
-        let needsSW = (chosenCodecId != FFMpegCodecIdH264 &&
-                       chosenCodecId != FFMpegCodecIdHEVC &&
-                       chosenCodecId != FFMpegCodecIdMPEG4)
-        let rawDur = fmt.duration()
-        let dur = rawDur.isFinite && rawDur > 0.0 ? rawDur : 0.0
-        return VideoProbeResult(
-            hasVideoStream: true,
-            hasAudioStream: hasAudio,
-            videoStreamIndex: chosenIndex,
-            codecId: chosenCodecId,
-            requiresSoftwareDecoder: needsSW,
-            durationSeconds: dur,
-            width: width,
-            height: height
-        )
     }
 
     static func codecBadge(for codecId: Int32) -> String? {
@@ -114,58 +116,60 @@ private enum VesperFFMpegHelper {
     }
 
     static func decodeFirstFrame(path: String, maxDimension: CGFloat) -> UIImage? {
-        self.ensureInitialized()
-        let fmt = FFMpegAVFormatContext()
-        guard fmt.openInput(withDirectFilePath: path), fmt.findStreamInfo() else {
-            return nil
-        }
-        var videoIndex: Int32 = -1
-        var codecId: Int32 = 0
-        for num in fmt.streamIndices(for: FFMpegAVFormatStreamTypeVideo) {
-            let idx = num.int32Value
-            if fmt.isAttachedPic(atStreamIndex: idx) {
-                continue
+        return autoreleasepool {
+            self.ensureInitialized()
+            let fmt = FFMpegAVFormatContext()
+            guard fmt.openInput(withDirectFilePath: path), fmt.findStreamInfo() else {
+                return nil
             }
-            videoIndex = idx
-            codecId = fmt.codecId(atStreamIndex: idx)
-            break
-        }
-        guard videoIndex >= 0,
-              let codec = FFMpegAVCodec.find(forId: codecId, preferHardwareAccelerationCapable: false) else {
-            return nil
-        }
-        let ctx = FFMpegAVCodecContext(codec: codec)
-        guard fmt.codecParams(atStreamIndex: videoIndex, to: ctx), ctx.open() else {
-            return nil
-        }
-        let metrics = fmt.metricsForStream(at: videoIndex)
-        let packet = FFMpegPacket()
-        let frame = FFMpegAVFrame()
+            var videoIndex: Int32 = -1
+            var codecId: Int32 = 0
+            for num in fmt.streamIndices(for: FFMpegAVFormatStreamTypeVideo) {
+                let idx = num.int32Value
+                if fmt.isAttachedPic(atStreamIndex: idx) {
+                    continue
+                }
+                videoIndex = idx
+                codecId = fmt.codecId(atStreamIndex: idx)
+                break
+            }
+            guard videoIndex >= 0,
+                  let codec = FFMpegAVCodec.find(forId: codecId, preferHardwareAccelerationCapable: false) else {
+                return nil
+            }
+            let ctx = FFMpegAVCodecContext(codec: codec)
+            guard fmt.codecParams(atStreamIndex: videoIndex, to: ctx), ctx.open() else {
+                return nil
+            }
+            let metrics = fmt.metricsForStream(at: videoIndex)
+            let packet = FFMpegPacket()
+            let frame = FFMpegAVFrame()
 
-        var attempts = 0
-        while attempts < 120 && fmt.readFrame(into: packet) {
-            if packet.streamIndex != videoIndex {
-                continue
+            var attempts = 0
+            while attempts < 120 && fmt.readFrame(into: packet) {
+                if packet.streamIndex != videoIndex {
+                    continue
+                }
+                attempts += 1
+                let sendRes = packet.send(toDecoder: ctx)
+                if sendRes < 0 {
+                    continue
+                }
+                let recv = ctx.receive(into: frame)
+                if recv == .success {
+                    if let cgImg = self.makeCGImage(from: frame, maxDimension: maxDimension, rotationAngle: metrics.rotationAngle) {
+                        return UIImage(cgImage: cgImg)
+                    }
+                }
             }
-            attempts += 1
-            let sendRes = packet.send(toDecoder: ctx)
-            if sendRes < 0 {
-                continue
-            }
-            let recv = ctx.receive(into: frame)
-            if recv == .success {
+            _ = ctx.sendEnd()
+            if ctx.receive(into: frame) == .success {
                 if let cgImg = self.makeCGImage(from: frame, maxDimension: maxDimension, rotationAngle: metrics.rotationAngle) {
                     return UIImage(cgImage: cgImg)
                 }
             }
+            return nil
         }
-        _ = ctx.sendEnd()
-        if ctx.receive(into: frame) == .success {
-            if let cgImg = self.makeCGImage(from: frame, maxDimension: maxDimension, rotationAngle: metrics.rotationAngle) {
-                return UIImage(cgImage: cgImg)
-            }
-        }
-        return nil
     }
 
     /// Converts YUV420P / YUVA420P `FFMpegAVFrame` planes to an upright RGBA `CGImage`
@@ -314,6 +318,8 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
     private var pendingSeekSeconds: Double?
     private var totalDuration: Double = 0.0
     private var currentPosition: Double = 0.0
+    private var audioClockSnapshot: (playing: Bool, seconds: Double) = (false, 0.0)
+    private let frameInFlight = DispatchSemaphore(value: 1)
 
     init(fileURL: URL, codecBadge: String, hasAudio: Bool, durationSeconds: Double) {
         self.fileURL = fileURL
@@ -551,6 +557,7 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
             let frame = FFMpegAVFrame()
             var wallOrigin = CACurrentMediaTime()
             var firstPtsSec: Double?
+            var lastPtsSec: Double?
             let streamStartRaw = fmt.startTime(atStreamIndex: streamIndex)
             let streamStartSec = (streamStartRaw != Int64.min && streamStartRaw > 0) ? Double(streamStartRaw) * tbSec : 0.0
 
@@ -560,6 +567,22 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
                     strongSelf.totalDuration = totalDur
                     strongSelf.slider.maximumValue = Float(totalDur)
                 }
+            }
+
+            func interruptibleSleep(seconds: Double, owner: VesperFFMpegPlayerViewController) -> Bool {
+                var remaining = seconds
+                while remaining > 0.0 {
+                    owner.stateLock.lock()
+                    let abort = owner.isDismissing || owner.isPaused || owner.pendingSeekSeconds != nil
+                    owner.stateLock.unlock()
+                    if abort {
+                        return false
+                    }
+                    let step = min(0.02, remaining)
+                    Thread.sleep(forTimeInterval: step)
+                    remaining -= step
+                }
+                return true
             }
 
             while true {
@@ -576,11 +599,15 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
                     return
                 }
                 if let targetSec = seekReq {
-                    let targetPts = Int64(targetSec / tbSec)
-                    fmt.seekFrame(forStreamIndex: videoIndex, pts: targetPts, positionOnKeyframe: true)
-                    ctx.flushBuffers()
-                    firstPtsSec = targetSec
-                    wallOrigin = CACurrentMediaTime()
+                        let targetPts = Int64(targetSec / tbSec)
+                        fmt.seekFrame(forStreamIndex: videoIndex, pts: targetPts, positionOnKeyframe: true)
+                        ctx.flushBuffers()
+                        firstPtsSec = nil
+                        lastPtsSec = nil
+                        wallOrigin = CACurrentMediaTime()
+                        strongSelf.stateLock.lock()
+                        strongSelf.audioClockSnapshot = (false, targetSec)
+                        strongSelf.stateLock.unlock()
                 }
                 if paused {
                     Thread.sleep(forTimeInterval: 0.04)
@@ -593,6 +620,7 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
                     fmt.seekFrame(forStreamIndex: videoIndex, pts: 0, positionOnKeyframe: true)
                     ctx.flushBuffers()
                     firstPtsSec = nil
+                    lastPtsSec = nil
                     wallOrigin = CACurrentMediaTime()
                     if let ap = audioRef {
                         DispatchQueue.main.async {
@@ -600,6 +628,9 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
                             ap.play()
                         }
                     }
+                    strongSelf.stateLock.lock()
+                    strongSelf.audioClockSnapshot = (false, 0.0)
+                    strongSelf.stateLock.unlock()
                     Thread.sleep(forTimeInterval: 0.02)
                     continue
                 }
@@ -612,58 +643,87 @@ private final class VesperFFMpegPlayerViewController: UIViewController {
 
                 while ctx.receive(into: frame) == .success {
                     guard let alive = self else { return }
-                    alive.stateLock.lock()
-                    let shouldStop = alive.isDismissing
-                    alive.stateLock.unlock()
-                    if shouldStop {
-                        return
-                    }
+                    let shouldExit = autoreleasepool { () -> Bool in
+                        alive.stateLock.lock()
+                        let shouldStop = alive.isDismissing
+                        let clockSnap = alive.audioClockSnapshot
+                        alive.stateLock.unlock()
+                        if shouldStop {
+                            return true
+                        }
 
-                    let ptsSec = (frame.pts >= 0) ? max(0.0, Double(frame.pts) * tbSec - streamStartSec) : (alive.currentPosition + clampedFrameInterval)
-                    let originPts = firstPtsSec ?? ptsSec
-                    if firstPtsSec == nil {
-                        firstPtsSec = originPts
-                        wallOrigin = CACurrentMediaTime()
-                    }
-                    let targetClock: Double
-                    if let ap = audioRef {
-                        let audioSec = ap.currentTime().seconds
-                        if audioSec.isFinite && audioSec >= 0.0 {
-                            let delta = ptsSec - audioSec
-                            if delta > 0.005 && delta < 0.5 {
-                                Thread.sleep(forTimeInterval: delta)
+                        // Compute monotonic, glitch-free PTS; advance by frame interval on bad/jumpy PTS.
+                        let rawPtsSec: Double? = (frame.pts >= 0) ? max(0.0, Double(frame.pts) * tbSec - streamStartSec) : nil
+                        let ptsSec: Double
+                        if let prev = lastPtsSec {
+                            if let raw = rawPtsSec, raw > prev && (raw - prev) <= 1.0 {
+                                ptsSec = raw
+                            } else {
+                                ptsSec = prev + clampedFrameInterval
                             }
-                            targetClock = ptsSec
+                        } else {
+                            ptsSec = rawPtsSec ?? 0.0
+                        }
+                        lastPtsSec = ptsSec
+
+                        if firstPtsSec == nil {
+                            firstPtsSec = ptsSec
+                            wallOrigin = CACurrentMediaTime()
+                        }
+                        let originPts = firstPtsSec ?? ptsSec
+
+                        // Use audio clock only when AVPlayer is actively playing; otherwise wall clock.
+                        let wait: Double
+                        if clockSnap.playing && clockSnap.seconds.isFinite && clockSnap.seconds > 0.05 {
+                            wait = ptsSec - clockSnap.seconds
                         } else {
                             let elapsed = CACurrentMediaTime() - wallOrigin
-                            let wait = (ptsSec - originPts) - elapsed
-                            if wait > 0.003 && wait < 0.5 {
-                                Thread.sleep(forTimeInterval: wait)
-                            }
-                            targetClock = ptsSec
+                            wait = (ptsSec - originPts) - elapsed
                         }
-                    } else {
-                        let elapsed = CACurrentMediaTime() - wallOrigin
-                        let wait = (ptsSec - originPts) - elapsed
-                        if wait > 0.003 && wait < 0.5 {
-                            Thread.sleep(forTimeInterval: wait)
-                        }
-                        targetClock = ptsSec
-                    }
 
-                    if let cg = VesperFFMpegHelper.makeCGImage(from: frame, maxDimension: 1280.0, rotationAngle: metrics.rotationAngle) {
-                        let uiImage = UIImage(cgImage: cg)
-                        alive.stateLock.lock()
-                        alive.currentPosition = targetClock
-                        alive.stateLock.unlock()
-                        DispatchQueue.main.async { [weak self] in
-                            guard let s = self else { return }
-                            s.imageView.image = uiImage
-                            if !scrubbing {
-                                s.slider.value = Float(min(s.totalDuration > 0.0 ? s.totalDuration : Double(s.slider.maximumValue), max(0.0, targetClock)))
-                                s.timeLabel.text = Self.formatTime(targetClock, total: s.totalDuration)
+                        if wait > 0.5 {
+                            firstPtsSec = ptsSec
+                            wallOrigin = CACurrentMediaTime()
+                            if !interruptibleSleep(seconds: clampedFrameInterval, owner: alive) {
+                                return false
+                            }
+                        } else if wait > 0.003 {
+                            if !interruptibleSleep(seconds: wait, owner: alive) {
+                                return false
                             }
                         }
+
+                        if let cg = VesperFFMpegHelper.makeCGImage(from: frame, maxDimension: 960.0, rotationAngle: metrics.rotationAngle) {
+                            let uiImage = UIImage(cgImage: cg)
+                            alive.stateLock.lock()
+                            alive.currentPosition = ptsSec
+                            alive.stateLock.unlock()
+
+                            // 1-frame-in-flight backpressure prevents RGBA backlog OOM on A13.
+                            if alive.frameInFlight.wait(timeout: .now() + 0.25) == .success {
+                                let sem = alive.frameInFlight
+                                DispatchQueue.main.async { [weak self] in
+                                    defer { sem.signal() }
+                                    guard let s = self else { return }
+                                    if let ap = s.audioPlayer {
+                                        let playing = (ap.timeControlStatus == .playing && ap.rate > 0.0)
+                                        let secs = ap.currentTime().seconds
+                                        s.stateLock.lock()
+                                        s.audioClockSnapshot = (playing, secs.isFinite ? secs : 0.0)
+                                        s.stateLock.unlock()
+                                    }
+                                    s.imageView.image = uiImage
+                                    if !scrubbing {
+                                        s.slider.value = Float(min(s.totalDuration > 0.0 ? s.totalDuration : Double(s.slider.maximumValue), max(0.0, ptsSec)))
+                                        s.timeLabel.text = Self.formatTime(ptsSec, total: s.totalDuration)
+                                    }
+                                }
+                            }
+                        }
+                        return false
+                    }
+                    if shouldExit {
+                        return
                     }
                 }
             }
@@ -947,7 +1007,13 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
     private var isScanning: Bool = false
 
     private let thumbCache = VesperThumbCacheBox()
-    private let thumbQueue = DispatchQueue(label: "org.vesper.mediacache.thumbs", qos: .userInitiated, attributes: .concurrent)
+    private let thumbOpQueue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "org.vesper.mediacache.thumbs"
+        q.qualityOfService = .userInitiated
+        q.maxConcurrentOperationCount = 2
+        return q
+    }()
     private let tempLinkDir: URL
     private let cloneLock = NSLock()
     private var memoryWarningObserver: NSObjectProtocol?
@@ -999,6 +1065,7 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            self?.thumbOpQueue.cancelAllOperations()
             self?.thumbCache.removeAllObjects()
         }
     }
@@ -1009,6 +1076,7 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
     }
 
     deinit {
+        self.thumbOpQueue.cancelAllOperations()
         self.presentationDataDisposable?.dispose()
         if let obs = self.memoryWarningObserver {
             NotificationCenter.default.removeObserver(obs)
@@ -1129,6 +1197,7 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
 
     private func scanMediaCache() {
         guard !self.isScanning else { return }
+        self.thumbOpQueue.cancelAllOperations()
         self.isScanning = true
         self.emptyLabel.isHidden = true
         self.statsLabel.text = self.isRu ? "Сканирование кеша через RustCore..." : "Scanning cache via RustCore..."
@@ -1363,48 +1432,52 @@ public final class VesperMediaCacheScreen: ViewController, UICollectionViewDataS
         let tempDir = self.tempLinkDir
         let lockRef = self.cloneLock
         if item.kind == .photo {
-            self.thumbQueue.async {
-                let image = Self.decodePhotoThumbnail(url: item.url, maxPixelSize: targetPx)
-                if let img = image {
-                    let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4.0)
-                    cacheRef.setObject(img, forKey: key, cost: cost)
-                }
-                DispatchQueue.main.async {
-                    completion(image)
+            self.thumbOpQueue.addOperation {
+                autoreleasepool {
+                    let image = Self.decodePhotoThumbnail(url: item.url, maxPixelSize: targetPx)
+                    if let img = image {
+                        let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4.0)
+                        cacheRef.setObject(img, forKey: key, cost: cost)
+                    }
+                    DispatchQueue.main.async {
+                        completion(image)
+                    }
                 }
             }
         } else {
-            self.thumbQueue.async {
-                let playableURL = Self.cloneWithExtension(item: item, tempDir: tempDir, lock: lockRef)
-                if item.requiresSoftwareDecoder {
-                    let image = VesperFFMpegHelper.decodeFirstFrame(path: playableURL.path, maxDimension: targetPx)
-                    if let img = image {
-                        let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4.0)
-                        cacheRef.setObject(img, forKey: key, cost: cost)
+            self.thumbOpQueue.addOperation {
+                autoreleasepool {
+                    let playableURL = Self.cloneWithExtension(item: item, tempDir: tempDir, lock: lockRef)
+                    if item.requiresSoftwareDecoder {
+                        let image = VesperFFMpegHelper.decodeFirstFrame(path: playableURL.path, maxDimension: targetPx)
+                        if let img = image {
+                            let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4.0)
+                            cacheRef.setObject(img, forKey: key, cost: cost)
+                        }
+                        DispatchQueue.main.async {
+                            completion(image)
+                        }
+                        return
                     }
-                    DispatchQueue.main.async {
-                        completion(image)
-                    }
-                    return
-                }
-                let asset = AVURLAsset(url: playableURL)
-                let gen = AVAssetImageGenerator(asset: asset)
-                gen.appliesPreferredTrackTransform = true
-                gen.maximumSize = CGSize(width: targetPx, height: targetPx)
-                let requested = CMTime.zero
-                gen.generateCGImagesAsynchronously(forTimes: [NSValue(time: requested)]) { _, cgImg, _, _, _ in
-                    let image: UIImage?
-                    if let cg = cgImg {
-                        image = UIImage(cgImage: cg)
-                    } else {
-                        image = VesperFFMpegHelper.decodeFirstFrame(path: playableURL.path, maxDimension: targetPx)
-                    }
-                    if let img = image {
-                        let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4.0)
-                        cacheRef.setObject(img, forKey: key, cost: cost)
-                    }
-                    DispatchQueue.main.async {
-                        completion(image)
+                    let asset = AVURLAsset(url: playableURL)
+                    let gen = AVAssetImageGenerator(asset: asset)
+                    gen.appliesPreferredTrackTransform = true
+                    gen.maximumSize = CGSize(width: targetPx, height: targetPx)
+                    let requested = CMTime.zero
+                    gen.generateCGImagesAsynchronously(forTimes: [NSValue(time: requested)]) { _, cgImg, _, _, _ in
+                        let image: UIImage?
+                        if let cg = cgImg {
+                            image = UIImage(cgImage: cg)
+                        } else {
+                            image = VesperFFMpegHelper.decodeFirstFrame(path: playableURL.path, maxDimension: targetPx)
+                        }
+                        if let img = image {
+                            let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4.0)
+                            cacheRef.setObject(img, forKey: key, cost: cost)
+                        }
+                        DispatchQueue.main.async {
+                            completion(image)
+                        }
                     }
                 }
             }
