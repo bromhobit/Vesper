@@ -9,11 +9,13 @@
 import Foundation
 import UIKit
 import AVFoundation
+import UserNotifications
 
 public final class VesperBackgroundKeepalive: @unchecked Sendable {
     public static let shared = VesperBackgroundKeepalive()
     public static let enabledDefaultsKey = "org.vesper.backgroundKeepalive.enabled"
     public static let callStateChangedNotification = NSNotification.Name("VesperCallStateChanged")
+    public static let stateChangedNotification = NSNotification.Name("VesperBackgroundKeepaliveChanged")
 
     private let lock = NSLock()
     private var observersInstalled: Bool = false
@@ -28,6 +30,10 @@ public final class VesperBackgroundKeepalive: @unchecked Sendable {
         }
         set {
             UserDefaults.standard.set(newValue, forKey: Self.enabledDefaultsKey)
+            if newValue {
+                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+            }
+            NotificationCenter.default.post(name: Self.stateChangedNotification, object: nil, userInfo: ["enabled": newValue])
             DispatchQueue.main.async { [weak self] in
                 self?.updatePlaybackState()
             }
@@ -46,12 +52,26 @@ public final class VesperBackgroundKeepalive: @unchecked Sendable {
         self.lock.unlock()
 
         let nc = NotificationCenter.default
+        let willResign = nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let strongSelf = self else { return }
+            strongSelf.lock.lock()
+            strongSelf.isInBackground = true
+            strongSelf.lock.unlock()
+            strongSelf.updatePlaybackState()
+        }
         let enterBg = nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let strongSelf = self else { return }
             strongSelf.lock.lock()
             strongSelf.isInBackground = true
             strongSelf.lock.unlock()
             strongSelf.updatePlaybackState()
+        }
+        let didBecomeActive = nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let strongSelf = self else { return }
+            strongSelf.lock.lock()
+            strongSelf.isInBackground = false
+            strongSelf.lock.unlock()
+            strongSelf.stopSilentAudio()
         }
         let enterFg = nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let strongSelf = self else { return }
@@ -66,8 +86,14 @@ public final class VesperBackgroundKeepalive: @unchecked Sendable {
             if rawType == AVAudioSession.InterruptionType.began.rawValue {
                 strongSelf.stopSilentAudio()
             } else if rawType == AVAudioSession.InterruptionType.ended.rawValue {
+                strongSelf.stopSilentAudio()
                 strongSelf.updatePlaybackState()
             }
+        }
+        let mediaReset = nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let strongSelf = self else { return }
+            strongSelf.stopSilentAudio()
+            strongSelf.updatePlaybackState()
         }
         let callState = nc.addObserver(forName: Self.callStateChangedNotification, object: nil, queue: .main) { [weak self] note in
             guard let strongSelf = self else { return }
@@ -82,7 +108,7 @@ public final class VesperBackgroundKeepalive: @unchecked Sendable {
             }
         }
         self.lock.lock()
-        self.observerTokens = [enterBg, enterFg, interruption, callState]
+        self.observerTokens = [willResign, enterBg, didBecomeActive, enterFg, interruption, mediaReset, callState]
         self.lock.unlock()
     }
 
